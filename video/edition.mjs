@@ -1,6 +1,7 @@
 import {execFileSync} from 'node:child_process';
 import {access, mkdir, readFile, rename, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import {cpus, freemem, totalmem} from 'node:os';
 import {dirname, isAbsolute, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -94,6 +95,20 @@ async function makeScene(scene, index, directory) {
   return {...scene, frames, wav, captions: groupCaptions(words)};
 }
 
+function renderOptions() {
+  const ramOk = totalmem() >= 8e9 && freemem() >= 3e9;
+  let hasGpu = false;
+  if (ramOk && process.env.NEWS_AGENT_GPU !== '0') {
+    try {
+      execFileSync('nvidia-smi', ['-L'], {encoding: 'utf8', timeout: 2000, windowsHide: true, stdio: 'ignore'});
+      hasGpu = true;
+    } catch {}
+  }
+  const concurrency = ramOk ? Math.min(6, Math.max(2, Math.floor(cpus().length / 2))) : 2;
+  const gpuFlags = hasGpu ? ['--hardware-acceleration=if-possible', '--gl=angle'] : [];
+  return [`--concurrency=${concurrency}`, ...gpuFlags];
+}
+
 const manifestPath = process.argv[2];
 if (!manifestPath) throw new Error('Pemakaian: npm run edition -- <folder-edisi>/edition.json');
 const directory = dirname(resolve(manifestPath));
@@ -167,7 +182,7 @@ try {
   const props = resolve(directory, 'props.json');
   await writeFile(props, JSON.stringify({edition: manifest.edition, title: manifest.project.title, scenes, voice: 'vo.wav'}, null, 2));
   const pending = resolve(directory, 'news.rendering.mp4');
-  remotion(['render', 'News.jsx', 'News', pending, '--codec=h264', '--audio-codec=aac', '--concurrency=2',
+  remotion(['render', 'News.jsx', 'News', pending, '--codec=h264', '--audio-codec=aac', ...renderOptions(),
     `--props=${props}`, `--public-dir=${directory}`, '--is-production=false', '--log=error']);
 
   const metadata = JSON.parse(remotion(['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', pending], true));
