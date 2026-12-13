@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test *.test.mjs",
     "edition": "node edition.mjs",
     "feeds": "node feeds.mjs"
   },

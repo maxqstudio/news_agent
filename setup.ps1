@@ -6,7 +6,9 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 if (!(Test-Path 'project/project.json') -and [string]::IsNullOrWhiteSpace($Name)) {
-  throw 'Gunakan .\setup.ps1 -Name "Nama proyek"'
+  $Name = Read-Host 'Nama proyek berita'
+  if (!$Name.Trim()) {throw 'Nama proyek wajib'}
+  if (!$Title) {$Title=$Name}
 }
 if ([int](node -p 'process.versions.node.split(".")[0]') -lt 24) { throw 'Gunakan Node.js 24 atau lebih baru' }
 npm.cmd --prefix video ci --no-audit --no-fund
@@ -38,10 +40,10 @@ foreach ($entry in $skills.PSObject.Properties) {
   Copy-Item -LiteralPath (Join-Path $repo $source) -Destination $dest -Recurse
 }
 if (!(Test-Path 'project/project.json')) {
-  if ($Hashtags) {node video/news_agent.mjs init $Name $Title $Hashtags}
-  else {node video/news_agent.mjs init $Name $Title}
+  if ($Hashtags) {node video/news_agent.mjs setup $Name $Title $Hashtags}
+  else {node video/news_agent.mjs setup $Name $Title}
 } else {
-  node video/news_agent.mjs project
+  node video/news_agent.mjs setup
 }
 if ($LASTEXITCODE -ne 0) {throw 'Periksa konfigurasi proyek'}
 node video/news_agent.mjs doctor

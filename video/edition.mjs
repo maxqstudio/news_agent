@@ -52,7 +52,7 @@ async function synthesize(narration) {
   for (let attempt = 0; ; attempt++) {
     const audio = [];
     const words = [];
-    const tts = new EdgeTTS({lang: 'id-ID', voice: 'id-ID-GadisNeural', saveSubtitles: true, timeout: 20000});
+    const tts = new EdgeTTS({lang: 'id-ID', voice: voiceName, saveSubtitles: true, timeout: 20000});
     try {
       for await (const chunk of tts.streamAudio(narration)) {
         if (Buffer.isBuffer(chunk)) audio.push(chunk);
@@ -75,11 +75,11 @@ async function makeScene(scene, index, directory) {
   const voiceCache = resolve(directory, `${stem}.json`);
   const cached = await readFile(voiceCache, 'utf8').then(JSON.parse).catch(() => null);
   let words = cached?.words;
-  if (cached?.narration !== scene.narration || !words?.length || !await access(mp3).then(() => true, () => false)) {
+  if (cached?.voice !== voiceName || cached?.narration !== scene.narration || !words?.length || !await access(mp3).then(() => true, () => false)) {
     const result = await synthesize(scene.narration);
     words = result.words;
     await writeFile(mp3, result.audio);
-    await writeFile(voiceCache, JSON.stringify({narration: scene.narration, words}));
+    await writeFile(voiceCache, JSON.stringify({voice: voiceName, narration: scene.narration, words}));
   }
   const seconds = Number(remotion(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3], true).trim());
   if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`Durasi VO tidak terbaca pada adegan ${index + 1}`);
@@ -96,10 +96,11 @@ if (!manifestPath) throw new Error('Pemakaian: npm run edition -- <folder-edisi>
 const directory = dirname(resolve(manifestPath));
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 const currentProject = readyProject();
+const voiceName=manifest.preferences?.voice==='Ardi'?'id-ID-ArdiNeural':'id-ID-GadisNeural';
 manifest.project ??= currentProject;
 await mkdir(resolve(directory, 'assets'), {recursive: true});
 const statusPath = resolve(directory, 'status.json');
-const status = {edition: manifest.edition, checkedAt: new Date().toISOString(), stories: manifest.stories ?? [], feeds: manifest.feeds ?? []};
+const status = {topic:manifest.topic, edition: manifest.edition, checkedAt: new Date().toISOString(), stories: manifest.stories ?? [], feeds: manifest.feeds ?? []};
 try {
   if (!manifest.edition || !manifest.scenes?.length) throw new Error('Isi edition dan minimal satu adegan.');
   if (!manifest.scenes.some(scene => scene.kind === 'video')) {
@@ -172,7 +173,7 @@ try {
   if (video?.width !== 1080 || video.height !== 1920 || video.codec_name !== 'h264' || sound?.codec_name !== 'aac'
       || Math.abs(Number(metadata.format.duration) * 1000 - offset) > 150) throw new Error('Pemeriksaan durasi, gambar, atau audio MP4 gagal.');
   await rename(pending, resolve(directory, 'news.mp4'));
-  await writeFile(statusPath, JSON.stringify({...status, status: 'success', seconds: Number(metadata.format.duration),
+  await writeFile(statusPath, JSON.stringify({...status, status: 'rendered', seconds: Number(metadata.format.duration),
     videoScenes: scenes.filter(scene => scene.kind === 'video').length, description: 'description.txt'}, null, 2));
 } catch (error) {
   await writeFile(statusPath, JSON.stringify({...status, status: 'failed', error: error.message}, null, 2));

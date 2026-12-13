@@ -1,6 +1,21 @@
-# news_agent
+# news_agent 1.0
 
 Perangkat produksi berita Indonesia dan mancanegara untuk Hermes. Agent memakai perintah siap panggil untuk riset, pengelolaan footage, VO bahasa Indonesia, subtitle, render Remotion dan pemeriksaan hasil.
+
+## Contoh percakapan Hermes
+
+Ketik satu permintaan setiap kali. Gunakan nomor dari shortlist yang benar-benar muncul.
+
+```text
+/news_agent setup
+/news_agent discover
+/news_agent build 3
+/news_agent status
+```
+
+Hermes menafsirkan permintaan melalui skill. CLI build membuka edisi pilihan dan agent melanjutkan tugas editorial melalui tools. Verifikasi dan pemeriksaan audio visual tetap diperlukan.
+
+[Instalasi](INSTALL.md) · [Perintah](TOOLS.md) · [Alur dan skor](WORKFLOW.md) · [Pemulihan](TROUBLESHOOTING.md) · [Perubahan](CHANGELOG.md) · [Kontribusi](CONTRIBUTING.md) · [Keamanan](SECURITY.md)
 
 ## Mulai di Windows x64
 

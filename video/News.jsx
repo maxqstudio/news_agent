@@ -5,14 +5,14 @@ import {Audio, Video} from '@remotion/media';
 const fps = 30;
 const palette = {background: '#101820', accent: '#f6c15d', text: '#f4f3ed'};
 
-function Caption({captions}) {
+function Caption({captions,subtitle}) {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const milliseconds = frame * 1000 / fps;
   const caption = captions.find(({start, end}) => start <= milliseconds && milliseconds < end);
   return caption ? (
     <div style={{maxWidth: 900, padding: '22px 28px', borderLeft: `8px solid ${palette.accent}`, borderRadius: 16,
-      background: 'rgba(7, 12, 18, 0.84)', color: palette.text, fontSize: 46, lineHeight: 1.18,
+      background: 'rgba(7, 12, 18, 0.84)', color: palette.text, fontSize: subtitle==='large'?54:46, lineHeight: 1.18,
       fontWeight: 700, textAlign: 'left', textShadow: '0 2px 12px rgba(0,0,0,.4)'}}>
       {caption.text}
     </div>
@@ -38,7 +38,7 @@ function Scene({scene, edition, title}) {
         <div style={{maxWidth: 930, fontSize: 78, fontWeight: 900, lineHeight: 1.02, letterSpacing: -1.5}}>{scene.title}</div>
       </div>
       <div style={{position: 'absolute', left: 62, right: 62, bottom: 385, display: 'flex', justifyContent: 'center'}}>
-        <Caption captions={scene.captions} />
+        <Caption captions={scene.captions} subtitle={scene.subtitle} />
       </div>
       <div style={{position: 'absolute', bottom: 106, left: 70, right: 70, textShadow: '0 2px 12px rgba(0,0,0,.72)'}}>
         <div style={{fontSize: 23, fontWeight: 800, letterSpacing: 0.5}}>SUMBER LIPUTAN · {scene.sourceName}</div>

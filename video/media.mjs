@@ -7,7 +7,7 @@ const bins=join(import.meta.dirname,'node_modules/@remotion/compositor-win32-x64
 const ytdlp=join(import.meta.dirname,'.bin/yt-dlp.exe');
 const run=(exe,args)=>execFileSync(exe,args,{encoding:'utf8',timeout:300000,maxBuffer:8e6,windowsHide:true});
 const ff=(...args)=>run(join(bins,'ffmpeg.exe'),['-nostdin','-v','error','-xerror',...args]);
-const probe=file=>JSON.parse(run(join(bins,'ffprobe.exe'),['-v','error','-show_entries','stream=codec_type,codec_name,width,height,duration,avg_frame_rate:format=duration','-of','json',file]));
+export const probe=file=>JSON.parse(run(join(bins,'ffprobe.exe'),['-v','error','-show_entries','stream=codec_type,codec_name,width,height,duration,avg_frame_rate:format=duration','-of','json',file]));
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
 export const doctor=()=>Object.fromEntries([ytdlp,join(bins,'ffmpeg.exe'),join(bins,'ffprobe.exe'),...['@remotion/cli','node-edge-tts','cheerio','fast-xml-parser'].map(n=>join(import.meta.dirname,'node_modules',n))].map(f=>[f,existsSync(f)]));
 export function local(dir,name){
@@ -56,14 +56,28 @@ export function inspect(dir,asset,...times){
 export function qa(dir){
   const files=['news.mp4','description.txt','script.md','vo.wav','captions.srt','sources.md','status.json','props.json','edition.json'];
   for(const f of files) if(!statSync(join(dir,f)).size) throw Error('Kosong '+f);
-  if(read(join(dir,'status.json')).status!=='success') throw Error('Render belum sukses');
   const movie=join(dir,'news.mp4'),vo=join(dir,'vo.wav');
   const info=probe(movie),v=info.streams.find(s=>s.codec_type==='video'),a=info.streams.find(s=>s.codec_type==='audio');
   const duration=Number(info.format.duration),voice=Number(probe(vo).format.duration);
   const issues=[];
   if(v?.width!==1080||v?.height!==1920||v?.codec_name!=='h264'||v?.avg_frame_rate!=='30/1'||a?.codec_name!=='aac') issues.push('Format MP4');
   if(!(Math.abs(duration-voice)<.2)) issues.push('Durasi VO');
-  for(const f of [movie,vo]) ff('-i',f,'-f','null','-');
+  const decode=(file,args)=>execFileSync(join(bins,'ffmpeg.exe'),['-nostdin','-v','error','-xerror','-i',file,...args,'pipe:1'],{maxBuffer:64*1024*1024,timeout:300000,windowsHide:true});
+  const gray=decode(movie,['-an','-vf','scale=32:18','-pix_fmt','gray','-c:v','rawvideo','-f','image2pipe']);
+  let dark=0, longest=0;
+  for(let i=0;i<gray.length;i+=576){
+    const pixels=gray.subarray(i,i+576);
+    dark=pixels.every(x=>x<20)?dark+1:0;
+    longest=Math.max(longest,dark);
+  }
+  if(!gray.length||longest>=15) issues.push('Layar hitam >= 0,5 detik atau video kosong');
+  for(const file of [movie,vo]){
+    const pcm=decode(file,['-vn','-ac','1','-ar','16000','-c:a','pcm_s16le','-f','wav']);
+    const start=pcm.indexOf('data')+8;
+    let peak=0;
+    for(let i=start;i+1<pcm.length;i+=2) peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
+    if(start<8||peak<100) issues.push('Audio kosong: '+basename(file));
+  }
   const srt=readFileSync(join(dir,'captions.srt'),'utf8');
   const times=[...srt.matchAll(/--> (\d+):(\d+):(\d+),(\d+)/g)];
   const last=times.at(-1);
@@ -71,6 +85,7 @@ export function qa(dir){
   if(!last||end>duration+.15||duration-end>2) issues.push('Akhir subtitle');
   const lines=readFileSync(join(dir,'description.txt'),'utf8').split(/\r?\n/);
   const scenes=read(join(dir,'props.json')).scenes;
+  if(times.length!==scenes.reduce((n,s)=>n+s.captions.length,0)) issues.push('Jumlah subtitle tidak cocok');
   const folder=join(dir,'qa',randomUUID());
   mkdirSync(folder,{recursive:true});
   let offset=0;

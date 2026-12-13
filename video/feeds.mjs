@@ -1,5 +1,6 @@
 import {setTimeout as delay} from 'node:timers/promises';
 import {XMLParser, XMLValidator} from 'fast-xml-parser';
+import {sourceList} from './workspace.mjs';
 
 const feeds = [
   {name: 'ANTARA Terkini', url: 'https://www.antaranews.com/rss/terkini.xml'},
@@ -52,6 +53,5 @@ async function fetchFeed(feed) {
   }
 }
 
-const result = await Promise.all(feeds.map(fetchFeed));
+const result = await Promise.all([...feeds,...sourceList()].map(fetchFeed));
 console.log(JSON.stringify({checkedAt: new Date().toISOString(), feeds: result}, null, 2));
-if (result.every(feed => feed.status === 'gagal')) process.exitCode = 1;

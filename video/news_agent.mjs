@@ -1,14 +1,21 @@
-import {readFileSync,writeFileSync,existsSync,mkdirSync,unlinkSync,renameSync,statSync,copyFileSync,constants} from 'node:fs';
+import {writeFileSync,existsSync,mkdirSync,unlinkSync,statSync,copyFileSync,constants,renameSync} from 'node:fs';
 import {resolve,join,extname,relative} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {preferences,sourceList,setup,cleanup,read,save} from './workspace.mjs';
+import {discover,shortlist,verify,footage,published,match} from './discovery.mjs';
+import {validate,preview,quality,approve} from './production.mjs';
 import {randomUUID} from 'node:crypto';
 import {getRunSlot,wib} from './run-slot.mjs';
 import {history,scan,readPage,trends,search,web} from './research.mjs';
-import {doctor,download,inspect,local,qa,findVideos,clip} from './media.mjs';
+import {doctor,download,inspect,local,findVideos,clip} from './media.mjs';
 
 import {initProject,project,setBrand,readyProject} from './project.mjs';
 const [cmd='help',id,...args]=process.argv.slice(2);
 const help=[
+ 'setup | pref [key value] | source [nama URL] | cleanup [hari] [apply] | update',
+ 'discover [kata] | trending [negara] | rank [token] | dedup judul | verify URL URL ... | find-footage kata [URL]',
+ 'build nomor [token] | validate ID | preview ID | thumbnail ID [nomor] | status [ID] | retry ID | approve ID catatan',
+ 'revise ID alasan | style ID nomor cover|contain normal|large',
  'init "nama proyek" ["judul layar" "hashtag"] | project',
  'brand name|title|bio|hashtags|profile|cover "teks atau file gambar"',
  'search "kata" [ID|US|GB|AU|SG] [hari] | web "kata atau site:domain kata"',
@@ -21,12 +28,6 @@ const help=[
  'caption ID ringkasan | draft ID narasi | finish ID partial|failed|no_update alasan',
  'render ID | qa ID | report ID | help  (ID = YYYY-MM-DD/HHMM)'
 ];
-const read=f=>JSON.parse(readFileSync(f,'utf8').replace(/^\uFEFF/,''));
-function save(file,data){
-  const tmp=file+'.'+randomUUID();
-  writeFileSync(tmp,typeof data==='string'?data:JSON.stringify(data,null,2));
-  renameSync(tmp,file);
-}
 function requireArgs(n){
   if(args.length<n||args.slice(0,n).some(s=>!s.trim())) throw Error('Argumen kurang. Lihat help.');
 }
@@ -45,12 +46,49 @@ async function main(){
   if(cmd==='init') return initProject(id,...args);
   if(cmd==='project') return project();
   if(cmd==='brand') return setBrand(id,args[0]);
+  if(cmd==='setup'){
+    if(id) initProject(id,...args);
+    return setup();
+  }
+  if(cmd==='update'){
+    const cwd=resolve(import.meta.dirname,'..');
+    const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
+    if(git('branch','--show-current')!=='main'||git('status','--porcelain')) throw Error('Update perlu main dengan working tree bersih');
+    git('pull','--ff-only','origin','main');
+    execFileSync('powershell.exe',['-NoProfile','-File',join(cwd,'setup.ps1')],{cwd,stdio:'inherit'});
+    return {revision:git('rev-parse','HEAD')};
+  }
+  if(cmd==='pref'||cmd==='source'){project();return cmd==='pref'?preferences(id,...args):sourceList(id,...args)}
+  if(cmd==='cleanup') return cleanup(id,...args);
   const root=['help','doctor'].includes(cmd)?null:readyProject().output;
+  let selection,topic=id;
+  if(cmd==='build'){
+    selection=shortlist(args[0]);
+    topic=selection.candidates.find(s=>s.number===Number(id))?.title;
+    if(!topic) throw Error('Nomor tidak tersedia dalam shortlist');
+  }
   switch(cmd){
     case 'help':return help;
-    case 'doctor':return doctor();
+    case 'discover':return discover(root,id);
+    case 'rank':return shortlist(id);
+    case 'verify':return verify([id,...args]);
+    case 'dedup':return {previous:match(published(root),{title:id,url:''})};
+    case 'find-footage':return footage(id,...args);
+    case 'trending':return trends(id);
+    case 'status':if(!id)return history(root).slice(0,5).map(({id,status,checkedAt,topic,error})=>({id,status,checkedAt,topic,error}));break;
+    case 'doctor':{
+      const checks=doctor();
+      if(Object.values(checks).includes(false)) process.exitCode=1;
+      return checks;
+    }
     case 'search':return search(id,...args);
-    case 'web':return web(id);
+    case 'web':{
+      try{return await web(id)}
+      catch(error){
+        if(!id) throw error;
+        return {fallback:'Google News ID, cakupan berita saja',webError:error.message,...await search(id,'ID','7')};
+      }
+    }
     case 'search-video':return findVideos(id);
     case 'scan':return scan(root,id);
     case 'trends':return trends(id);
@@ -58,9 +96,9 @@ async function main(){
     case 'top':requireArgs(1);return readPage(https(id),args[0]);
     case 'history':return history(root).map(({id,status,checkedAt,stories})=>({id,status,checkedAt,stories})).filter(r=>!id||JSON.stringify(r).toLowerCase().includes(id.toLowerCase())).slice(0,10);
     case 'slot':return slot(id,args[0]);
-    case 'start':{
+    case 'build':case 'start':{
       if(!id?.trim()) throw Error('Topik wajib');
-      const pick=slot(...args);
+      const pick=selection?slot():slot(...args);
       if(!pick.selectedSlot) throw Error('no_slot. Minta pilihan slot lain.');
       const key=pick.date+'/'+pick.selectedSlot;
       const dir=join(root,key);
@@ -69,20 +107,42 @@ async function main(){
       mkdirSync(join(dir,'assets'));
       const edition=new Date(pick.date).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long'});
       const {name,title,hashtags}=project();
-      save(join(dir,'edition.json'),{edition,project:{name,title,hashtags},topic:id,description:'',scenes:[],stories:[],feeds:[]});
-      save(join(dir,'status.json'),{status:'active',topic:id,checkedAt:new Date().toISOString()});
-      return {id:key,dir,...pick};
+      const stories=(selection?.candidates??[]).map(s=>({key:'candidate-'+s.number,title:s.title,url:s.url,published:s.published,status:s.number===+id?'perlu verifikasi':'tidak dipilih',development:'',signal:JSON.stringify(s.signal??s.domains),checkedWib:selection.checkedWib}));
+      save(join(dir,'edition.json'),{edition,project:{name,title,hashtags},preferences:preferences(),topic,description:'',scenes:[],stories,feeds:selection?.feeds??[]});
+      save(join(dir,'status.json'),{status:'active',topic,checkedAt:new Date().toISOString()});
+      return {id:key,dir,topic,...pick};
     }
   }
   if(!/^\d{4}-\d\d-\d\d\/(?:[01]\d|2[0-3])(?:00|30)$/.test(id)) throw Error('Gunakan ID YYYY-MM-DD/HHMM. Lihat help.');
   const dir=join(root,id),manifest=join(dir,'edition.json'),status=join(dir,'status.json');
   const lock=join(dir,'.news_agent.lock');
-  if(cmd==='report') return {dir,...read(status),files:['news.mp4','description.txt','script.md','vo.wav','sources.md','captions.srt'].filter(f=>existsSync(join(dir,f)))};
+  if(cmd==='report'||cmd==='status'){
+    const state=read(status),m=existsSync(manifest)?read(manifest):{};
+    const files=['news.mp4','description.txt','script.md','vo.wav','sources.md','captions.srt','thumbnail.png','qa.json'].filter(f=>existsSync(join(dir,f)));
+    const summary={id,dir,locked:existsSync(lock),status:state.status,topic:m.topic,seconds:state.seconds,technical:state.technical,error:state.error,scenes:m.scenes?.length,files};
+    if(cmd==='status') return summary;
+    return {...state,...summary,feeds:m.feeds,stories:m.stories,qa:files.includes('qa.json')?read(join(dir,'qa.json')):null};
+  }
   if(cmd==='show') return read(manifest);
   if(cmd==='inspect') return inspect(dir,...args);
   writeFileSync(lock,String(process.pid),{flag:'wx'});
   try{
-    if(cmd==='qa') return qa(dir);
+    if(cmd==='revise'){
+      requireArgs(1);
+      const state=read(status);
+      if(!['qa_failed','review','rendered'].includes(state.status)) throw Error('Hanya untuk revisi render yang belum disetujui');
+      const backup=join(dir,'review-'+randomUUID());
+      mkdirSync(backup);
+      for(const f of ['edition.json','status.json']) copyFileSync(join(dir,f),join(backup,f));
+      for(const f of ['news.mp4','qa.json','thumbnail.png','props.json','description.txt','vo.wav','captions.srt','script.md','sources.md']){
+        if(existsSync(join(dir,f))) renameSync(join(dir,f),join(backup,f==='news.mp4'?'previous.mp4':f));
+      }
+      save(status,{status:'active',reason:args[0],checkedAt:new Date().toISOString()});
+      return {id,backup};
+    }
+    if(cmd==='approve') return approve(dir,id,args[0]);
+    if(cmd==='qa'||cmd==='retry'&&existsSync(join(dir,'news.mp4'))) return quality(dir);
+    if(cmd==='thumbnail') return preview(dir,read(manifest),args[0]??1);
     if(existsSync(join(dir,'news.mp4'))||['success','no_update'].includes(read(status).status)) throw Error('Edisi sudah selesai');
     const m=read(manifest),[a,b,c,d,e,f,g,h,i,j='0',k=j]=args;
     const upsert=(list,key,row)=>{
@@ -93,6 +153,11 @@ async function main(){
       case 'feed':requireArgs(3);upsert(m.feeds,'url',{name:a,url:https(b),status:c});break;
       case 'story':requireArgs(7);upsert(m.stories,'key',{key:a,title:b,url:https(c),published:d,status:e,development:f,signal:g,checkedWib:wib(new Date())});break;
       case 'caption':requireArgs(1);m.description=a;break;
+      case 'style':{
+        if(!m.scenes[a-1]||!['cover','contain'].includes(b)||!['normal','large'].includes(c)) throw Error('style ID nomor cover|contain normal|large');
+        Object.assign(m.scenes[a-1],{fit:b,subtitle:c});
+        break;
+      }
       case 'draft':requireArgs(1);m.draft=a;break;
       case 'clip':requireArgs(3);return clip(dir,a,b,c);
       case 'video':case 'photo':return await download(dir,https(a),cmd);
@@ -107,7 +172,7 @@ async function main(){
         if(!statSync(local(dir,g)).size) throw Error('File kosong');
         const kind=/\.(jpg|jpeg|png|webp)$/i.test(g)?'image':'video';
         if(kind==='video'&&![j,k].every(x=>Number.isFinite(+x)&&+x>=0)) throw Error('Offset dan timecode dalam detik');
-        m.scenes[a-1]={title:b,label:c,narration:d,sourceName:e,sourceUrl:https(f),asset:g,kind,credit:h,footageUrl:https(i),inSeconds:+j,sourceStart:+k};
+        m.scenes[a-1]={title:b,label:c,narration:d,sourceName:e,sourceUrl:https(f),asset:g,kind,fit:m.preferences?.fit,subtitle:m.preferences?.subtitle,credit:h,footageUrl:https(i),inSeconds:+j,sourceStart:+k};
         break;
       }
       case 'finish':{
@@ -120,10 +185,17 @@ async function main(){
         save(status,{status:a,reason:b,topic:m.topic,checkedAt:new Date().toISOString(),stories:m.stories,feeds:m.feeds});
         return {id,status:a};
       }
-      case 'render':{
-        if(!m.description?.trim()||!m.stories.length||!m.feeds.length||!m.scenes.some(s=>s.kind==='video')) throw Error('Lengkapi caption, story, feed dan klip terverifikasi');
+      case 'validate':{
+        const result=validate(dir,m,root);
+        if(!result.valid) process.exitCode=1;
+        return result;
+      }
+      case 'preview':return preview(dir,m);
+      case 'retry':case 'render':{
+        const check=validate(dir,m,root);
+        if(!check.valid) throw Error(check.issues.join(' | '));
         execFileSync(process.execPath,[join(import.meta.dirname,'edition.mjs'),manifest],{stdio:['ignore','inherit','inherit']});
-        return qa(dir);
+        return quality(dir);
       }
       default:throw Error('Perintah tidak dikenal. Lihat help.');
     }
