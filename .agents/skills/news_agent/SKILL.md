@@ -29,7 +29,7 @@ Gunakan tools saja. Jangan tulis script, perintah inline pemrograman, JSON, atau
 
 - Bila `project`, `setup` atau hasil `resume` memuat `layout`, tanyakan pengguna satu kali: pakai template atau bebas. Lanjutkan riset sambil menunggu jawaban.
 - Template: `theme` menampilkan pilihan. `theme template klasik|sorot|kartu`, lalu opsional `theme format 9:16|4:5|1:1|16:9`.
-- Bebas: terjemahkan arahan pengguna ke `theme color background|panel|accent|text|muted|line '#RRGGBB'`, `theme font heading|body 'Nama'` (Arial, Inter, Montserrat, Poppins, Oswald, Bebas Neue, Plus Jakarta Sans, Roboto, Lato, Anton, Open Sans atau jalur file TTF/OTF/WOFF), `theme logo kiri-atas|kanan-atas|tidak` dan `theme format`. Logo memakai `brand logo 'file'`, atau foto profil bila logo tidak ada.
+- Bebas: terjemahkan arahan pengguna ke `theme color background|panel|accent|text|muted|line '#RRGGBB'`, `theme font heading|body 'Nama'` (Arial, Inter, Montserrat, Poppins, Oswald, Bebas Neue, Plus Jakarta Sans, Roboto, Lato, Anton, Open Sans atau jalur file TTF/OTF/WOFF), `theme logo kiri-atas|kanan-atas|tidak`, `theme watermark kiri-atas|kanan-atas|kiri-bawah|kanan-bawah|tidak [opasitas]`, `theme date header|footer|tidak` dan `theme format`. Biarkan `theme safezone reels` untuk 9:16 agar subtitle tidak terpotong UI Facebook/Reels. Logo memakai `brand logo 'file'`, atau foto profil bila logo tidak ada.
 - Setelah setiap perubahan jalankan `theme preview`, buka gambarnya, tunjukkan ke pengguna dan sebutkan `warnings` kontras. `theme reset` kembali ke bawaan template.
 - Edisi menyalin tema saat dibuat. Jangan mengedit `News.jsx` untuk tampilan.
 

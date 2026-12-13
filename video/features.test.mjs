@@ -37,6 +37,10 @@ test('theme defaults keep v1.1 look and validate colors', () => {
   assert.deepEqual([base.width, base.height, base.configured], [1080, 1920, false]);
   const custom = resolveTheme({template: 'kartu', format: '16:9', colors: {accent: '#FF0000', text: 'red'}, fonts: {heading: 'Comic'}, logo: 'tidak'});
   assert.deepEqual([custom.width, custom.height, custom.colors.accent, custom.colors.text, custom.fonts.heading, custom.logo], [1920, 1080, '#ff0000', '#111827', 'Plus Jakarta Sans', 'tidak']);
+  assert.deepEqual([base.watermark, base.watermarkOpacity, base.date, base.safezone], ['tidak', 0.8, 'header', 'reels']);
+  const marked = resolveTheme({watermark: 'kanan-bawah', watermarkOpacity: 0.5, date: 'footer', safezone: 'tidak'});
+  assert.deepEqual([marked.watermark, marked.watermarkOpacity, marked.date, marked.safezone], ['kanan-bawah', 0.5, 'footer', 'tidak']);
+  assert.equal(resolveTheme({watermarkOpacity: 5}).watermarkOpacity, 0.8);
   assert.equal(contrast('#000000', '#ffffff'), 21);
   assert.equal(themeWarnings(resolveTheme({template: 'klasik', colors: {text: '#111111'}})).length, 1);
 });

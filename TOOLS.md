@@ -21,6 +21,9 @@ theme color accent '#E63946'
 theme font heading Poppins
 theme font body 'C:\Fonts\Merek.ttf'
 theme logo kanan-atas
+theme watermark kanan-atas 0.8
+theme date footer
+theme safezone reels
 theme reset
 theme preview
 lexicon
@@ -41,7 +44,7 @@ help
 
 Gunakan init sekali bila installer belum membuat proyek. setup menampilkan pengaturan. source tanpa argumen menampilkan daftar tambahan. pref menerima satu pasangan kunci dan nilai. voice memakai Gadis atau Ardi, fit memakai cover atau contain, subtitle memakai normal atau large. seconds adalah target 5–180 detik. audience, category, region, platform dan tone adalah arahan editorial. Preferensi disalin ketika edisi dibuat. category juga dipakai untuk kueri Google News bawaan.
 
-theme mengatur tampilan video sekali per proyek. Template: klasik (tampilan v1.1), sorot (visual layar penuh, judul di bawah) dan kartu (latar terang, visual dalam kartu). Format: 9:16, 4:5, 1:1, 16:9. Warna: background, panel, accent, text, muted, line dalam #RRGGBB. Font: Arial, Inter, Montserrat, Poppins, Oswald, Bebas Neue, Plus Jakarta Sans, Roboto, Lato, Anton, Open Sans (font Google diunduh saat render) atau file TTF/OTF/WOFF yang disalin ke branding. Logo memakai brand logo, atau foto profil bila kosong. Ganti template mengembalikan warna dan font ke bawaan template itu. theme preview membuat `project/branding/theme-preview.png` dari sampul proyek dan melaporkan peringatan kontras. Tema disalin ke edisi saat dibuat; edisi yang dibuat sebelum tema dipilih memakai tema proyek saat render.
+theme mengatur tampilan video sekali per proyek. Template: klasik (tampilan v1.1), sorot (visual layar penuh, judul di bawah) dan kartu (latar terang, visual dalam kartu). Format: 9:16, 4:5, 1:1, 16:9. Warna: background, panel, accent, text, muted, line dalam #RRGGBB. Font: Arial, Inter, Montserrat, Poppins, Oswald, Bebas Neue, Plus Jakarta Sans, Roboto, Lato, Anton, Open Sans (font Google diunduh saat render) atau file TTF/OTF/WOFF yang disalin ke branding. Logo memakai brand logo, atau foto profil bila kosong. watermark menaruh logo transparan di pojok visual (kiri-atas, kanan-atas, kiri-bawah, kanan-bawah atau tidak; opasitas 0.1–1, bawaan 0.8). date menaruh tanggal di header, footer atau tidak sama sekali. safezone reels (bawaan untuk 9:16) mengikuti zona aman Reels Meta: judul dan subtitle berada di atas 35% bawah layar, catatan visual dan sumber di atas 20% bawah, sisi 6%, sehingga tidak tertutup nama halaman dan caption Facebook. Pada mode ini subtitle tampil di bagian bawah visual dan watermark selalu di pojok atas. safezone tidak memakai tata letak penuh tanpa zona aman. Ganti template mengembalikan warna dan font ke bawaan template itu. theme preview membuat `project/branding/theme-preview.png` dari sampul proyek dan melaporkan peringatan kontras. Tema disalin ke edisi saat dibuat; edisi yang dibuat sebelum tema dipilih memakai tema proyek saat render.
 
 lexicon menyimpan ejaan lisan di `project/lexicon.json` dan menimpa bawaan `video/lexicon.json`. Pencocokan memakai kata utuh dan peka huruf besar. off mematikan entri. Ejaan lisan hanya untuk VO; subtitle dan layar tetap memakai teks narasi. Bila urutan kata TTS tidak bisa dipetakan, subtitle memakai teks TTS dan muncul peringatan saat render.
 

@@ -12,6 +12,9 @@ export const googleFonts = ['Inter', 'Montserrat', 'Poppins', 'Oswald', 'Bebas N
 export const fonts = ['Arial', ...googleFonts];
 export const colorKeys = ['background', 'panel', 'accent', 'text', 'muted', 'line'];
 export const logoPositions = ['kiri-atas', 'kanan-atas', 'tidak'];
+export const watermarkPositions = ['kiri-atas', 'kanan-atas', 'kiri-bawah', 'kanan-bawah', 'tidak'];
+export const datePositions = ['header', 'footer', 'tidak'];
+export const safezoneModes = ['reels', 'tidak'];
 
 export const templates = {
   klasik: {
@@ -47,7 +50,12 @@ export function resolveTheme(raw = {}) {
   const pickFont = value => (typeof value === 'string' && (fonts.includes(value) || /^file:[\w.-]+\.(ttf|otf|woff2?)$/i.test(value)) ? value : null);
   const fontSet = {heading: pickFont(raw.fonts?.heading) ?? base.fonts.heading, body: pickFont(raw.fonts?.body) ?? base.fonts.body};
   const logo = logoPositions.includes(raw.logo) ? raw.logo : base.logo;
-  return {template, format, ...formats[format], colors, fonts: fontSet, logo, configured: Boolean(raw.template)};
+  const watermark = watermarkPositions.includes(raw.watermark) ? raw.watermark : 'tidak';
+  const opacity = Number(raw.watermarkOpacity);
+  const watermarkOpacity = Number.isFinite(opacity) && opacity >= 0.1 && opacity <= 1 ? opacity : 0.8;
+  const date = datePositions.includes(raw.date) ? raw.date : 'header';
+  const safezone = safezoneModes.includes(raw.safezone) ? raw.safezone : 'reels';
+  return {template, format, ...formats[format], colors, fonts: fontSet, logo, watermark, watermarkOpacity, date, safezone, configured: Boolean(raw.template)};
 }
 
 function luminance(color) {

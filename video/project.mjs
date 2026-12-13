@@ -3,7 +3,7 @@ import {join, resolve, extname, basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {bins} from './media.mjs';
-import {resolveTheme, themeWarnings, templates, formats, fonts, colorKeys, logoPositions} from './theme.mjs';
+import {resolveTheme, themeWarnings, templates, formats, fonts, colorKeys, logoPositions, watermarkPositions, datePositions, safezoneModes} from './theme.mjs';
 
 const base = resolve(import.meta.dirname, '..');
 const folder = join(base, 'project');
@@ -74,7 +74,7 @@ function write(data){
   renameSync(tmp,config);
 }
 
-const themeHelp='theme | theme template klasik|sorot|kartu | theme format 9:16|4:5|1:1|16:9 | theme color '+colorKeys.join('|')+' #RRGGBB | theme font heading|body NamaFont|fileFont | theme logo '+logoPositions.join('|')+' | theme reset | theme preview';
+const themeHelp='theme | theme template klasik|sorot|kartu | theme format 9:16|4:5|1:1|16:9 | theme color '+colorKeys.join('|')+' #RRGGBB | theme font heading|body NamaFont|fileFont | theme logo '+logoPositions.join('|')+' | theme watermark '+watermarkPositions.join('|')+' [opasitas 0.1-1] | theme date '+datePositions.join('|')+' | theme reset | theme preview';
 
 // Tema layout disimpan di project.json. Agent hanya memilih nilai, tidak
 // menulis kode komposisi.
@@ -82,7 +82,7 @@ export function setTheme(key,...values){
   const data=settings();
   if(!key){
     const info=project();
-    return {theme:info.theme,layout:info.layout,options:{templates:Object.fromEntries(Object.entries(templates).map(([k,v])=>[k,v.description])),formats:Object.fromEntries(Object.entries(formats).map(([k,v])=>[k,v.label])),fonts,colors:colorKeys,logo:logoPositions},usage:themeHelp};
+    return {theme:info.theme,layout:info.layout,options:{watermark:watermarkPositions,date:datePositions,safezone:safezoneModes,templates:Object.fromEntries(Object.entries(templates).map(([k,v])=>[k,v.description])),formats:Object.fromEntries(Object.entries(formats).map(([k,v])=>[k,v.label])),fonts,colors:colorKeys,logo:logoPositions},usage:themeHelp};
   }
   const theme={...(data.theme??{})};
   const [a,b]=values;
@@ -112,6 +112,17 @@ export function setTheme(key,...values){
   }else if(key==='logo'){
     if(!logoPositions.includes(a)) throw Error('theme logo '+logoPositions.join('|'));
     theme.logo=a;
+  }else if(key==='watermark'){
+    if(!watermarkPositions.includes(a)) throw Error('theme watermark '+watermarkPositions.join('|')+' [opasitas 0.1-1]');
+    if(b!==undefined&&!(Number(b)>=0.1&&Number(b)<=1)) throw Error('Opasitas watermark 0.1 sampai 1');
+    theme.watermark=a;
+    if(b!==undefined) theme.watermarkOpacity=Number(b);
+  }else if(key==='date'){
+    if(!datePositions.includes(a)) throw Error('theme date '+datePositions.join('|'));
+    theme.date=a;
+  }else if(key==='safezone'){
+    if(!safezoneModes.includes(a)) throw Error('theme safezone '+safezoneModes.join('|'));
+    theme.safezone=a;
   }else if(key==='reset'){
     for(const k of Object.keys(theme)) if(k!=='template') delete theme[k];
     theme.template??='klasik';
@@ -120,7 +131,7 @@ export function setTheme(key,...values){
   data.theme=theme;
   write(data);
   const info=project();
-  if(info.theme.logo!=='tidak'&&!info.logo&&!info.profile) info.theme.warnings.push('Logo belum ada. Gunakan brand logo atau brand profile.');
+  if((info.theme.logo!=='tidak'||info.theme.watermark!=='tidak')&&!info.logo&&!info.profile) info.theme.warnings.push('Logo belum ada. Gunakan brand logo atau brand profile.');
   return {theme:info.theme,next:'theme preview untuk melihat contoh frame'};
 }
 
@@ -137,7 +148,7 @@ export function stageBrand(dir,theme){
   mkdirSync(target,{recursive:true});
   const brand={};
   const logo=info.logo||info.profile;
-  if(look.logo!=='tidak'&&logo){
+  if((look.logo!=='tidak'||look.watermark!=='tidak')&&logo){
     const name='logo'+extname(logo).toLowerCase();
     copyFileSync(logo,join(target,name));
     brand.logo='brand/'+name;
