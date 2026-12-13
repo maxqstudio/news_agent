@@ -4,12 +4,16 @@ import {execFileSync} from 'node:child_process';
 import {preferences,sourceList,setup,cleanup,read,save} from './workspace.mjs';
 import {discover,shortlist,verify,footage,published,match} from './discovery.mjs';
 import {validate,preview,quality,approve} from './production.mjs';
+import {numbers} from './claims.mjs';
 import {randomUUID} from 'node:crypto';
 import {getRunSlot,wib} from './run-slot.mjs';
 import {history,scan,readPage,trends,search,web} from './research.mjs';
 import {doctor,download,inspect,local,findVideos,clip} from './media.mjs';
 
-import {initProject,project,setBrand,readyProject} from './project.mjs';
+import {initProject,project,setBrand,readyProject,setTheme,themeSettings} from './project.mjs';
+import {themePreview} from './production.mjs';
+import {loadLexicon,speak,defaultsFile} from './lexicon.mjs';
+import {folder} from './workspace.mjs';
 import {advance,logs,lastOpen,checkpoint} from './orchestrator.mjs';
 import {organize} from './delivery.mjs';
 import {provider,searx} from './searxng.mjs';
@@ -23,7 +27,11 @@ const help=[
  'build nomor [token] | validate ID | preview ID | thumbnail ID [nomor] | status [ID] | retry ID | approve ID catatan',
  'revise ID alasan | style ID nomor cover|contain normal|large',
  'init "nama proyek" ["judul layar" "hashtag"] | project',
- 'brand name|title|bio|hashtags|profile|cover "teks atau file gambar"',
+ 'brand name|title|bio|hashtags|profile|cover|logo "teks atau file gambar"',
+ 'theme | theme template klasik|sorot|kartu | theme format 9:16|4:5|1:1|16:9 | theme color background|panel|accent|text|muted|line #RRGGBB',
+ 'theme font heading|body NamaFont|fileFont | theme logo kiri-atas|kanan-atas|tidak | theme reset | theme preview',
+ 'lexicon | lexicon "ejaan layar" "ejaan lisan" | lexicon "ejaan layar" off | lexicon test "kalimat"',
+ 'claim ID | claim ID "klaim lengkap dengan angka/nama/kutipan" URL [URL ...] | claim ID hapus nomor',
  'search "kata" [ID|US|GB|AU|SG] [hari] | web "kata atau site:domain kata"',
  'doctor | scan [kata] | trends [ID|US|GB|...] | history [kata] | article URL | top URL selectorCSS',
  'search-video "kata" | clip ID assets/file awalDetik durasiDetik',
@@ -31,6 +39,7 @@ const help=[
  'show ID | feed ID nama URL status | story ID key judul URL terbit status perkembangan buktiRanking',
  'video ID URL | photo ID URL | import ID fileLokal | inspect ID assets/file [detik ...]',
  'scene ID nomor judul label narasi media URLartikel assets/file kredit URLvisual [offsetDetik timecodeAsliDetik]',
+ 'speaker ID nomor "Nama" "Jabatan" [mulaiDetik] [durasiDetik] | speaker ID nomor hapus',
  'caption ID ringkasan | draft ID narasi | finish ID partial|failed|no_update alasan',
  'render ID | qa ID | report ID | help  (ID = YYYY-MM-DD/HHMM)'
 ];
@@ -48,6 +57,26 @@ function slot(date,hh){
   if(result.selectedSlot) result.relativeFolder=relative(resolve(import.meta.dirname,'..'),join(outputRoot,result.date,result.selectedSlot));
   return result;
 }
+// Kamus pelafalan proyek di project/lexicon.json, menimpa video/lexicon.json.
+function lexicon(key,value){
+  const file=join(folder,'lexicon.json');
+  const own=existsSync(file)?read(file):{};
+  if(key==='test'){
+    if(!value?.trim()) throw Error('lexicon test "kalimat"');
+    const r=speak(value,loadLexicon(file));
+    return {layar:value,vo:r.spoken};
+  }
+  if(key){
+    if(!key.trim()||!value?.trim()||/[\r\n]/.test(key+value)) throw Error('lexicon "ejaan layar" "ejaan lisan" | lexicon "ejaan layar" off');
+    if(value==='off'){
+      if(Object.hasOwn(read(defaultsFile),key)) own[key]='';
+      else delete own[key];
+    }else own[key]=value.trim();
+    mkdirSync(folder,{recursive:true});
+    save(file,own);
+  }
+  return {project:file,entries:loadLexicon(file),next:'lexicon test "kalimat" untuk mengecek ejaan VO'};
+}
 async function main(){
   if(cmd==='help'&&id!=='tools'){
     console.log(readFileSync(join(import.meta.dirname,'../HELP.md'),'utf8'));
@@ -56,6 +85,8 @@ async function main(){
   if(cmd==='init') return initProject(id,...args);
   if(cmd==='project') return project();
   if(cmd==='brand') return setBrand(id,args[0]);
+  if(cmd==='theme') return id==='preview'?themePreview():setTheme(id,...args);
+  if(cmd==='lexicon') return lexicon(id,args[0]);
   if(cmd==='setup'){
     if(id) initProject(id,...args);
     return setup();
@@ -132,7 +163,8 @@ async function main(){
       const edition=new Date(pick.date).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long'});
       const {name,title,hashtags}=project();
       const stories=(selection?.candidates??[]).map(s=>({key:'candidate-'+s.number,title:s.title,url:s.url,published:s.published,status:s.number===+id?'perlu verifikasi':'tidak dipilih',development:'',signal:JSON.stringify(s.signal??s.domains),checkedWib:selection.checkedWib}));
-      save(join(dir,'edition.json'),{edition,project:{name,title,hashtags},preferences:preferences(),topic,description:'',scenes:[],stories,feeds:selection?.feeds??[]});
+      const theme=themeSettings();
+      save(join(dir,'edition.json'),{edition,project:{name,title,hashtags},preferences:preferences(),...(theme?{theme}:{}),topic,description:'',scenes:[],stories,feeds:selection?.feeds??[],claims:[]});
       save(join(dir,'status.json'),{status:'active',topic,checkedAt:new Date().toISOString()});
       if(!running) return {id:key,dir,topic,...pick};
       id=key;
@@ -196,9 +228,34 @@ async function main(){
         Object.assign(m.scenes[a-1],{label:b,visualNote:c,visualCredit:d});
         break;
       }
+      case 'speaker':{
+        requireArgs(2);
+        if(!m.scenes[a-1]) throw Error('speaker ID nomor "Nama" "Jabatan" [mulaiDetik] [durasiDetik] | speaker ID nomor hapus');
+        if(b==='hapus'){delete m.scenes[a-1].speaker;break}
+        const role=(c??'').trim(),start=d===undefined||d===''?0.5:+d,seconds=e===undefined||e===''?null:+e;
+        if(b.trim().length>40||role.length>60||!(start>=0)||(seconds!==null&&!(seconds>0))) throw Error('Nama maksimal 40 karakter, jabatan maksimal 60, mulai dan durasi dalam detik');
+        m.scenes[a-1].speaker={name:b.trim(),role,start,...(seconds?{seconds}:{})};
+        break;
+      }
       case 'feed':requireArgs(3);upsert(m.feeds,'url',{name:a,url:https(b),status:c});break;
       case 'story':requireArgs(7);upsert(m.stories,'key',{key:a,title:b,url:https(c),published:d,status:e,development:f,signal:g,checkedWib:wib(new Date())});break;
       case 'caption':requireArgs(1);m.description=a;break;
+      case 'claim':{
+        m.claims??=[];
+        if(!a) return {id,claims:m.claims.map((c,i)=>({number:i+1,...c}))};
+        if(a==='hapus'){
+          if(!m.claims[b-1]) throw Error('claim ID hapus nomor');
+          m.claims.splice(b-1,1);
+          break;
+        }
+        const urls=args.slice(1);
+        if(!urls.length) throw Error('claim ID "klaim" URL [URL ...]');
+        urls.forEach(https);
+        const row={text:a.trim(),sources:[...new Set(urls)],numbers:numbers(a),checkedWib:wib(new Date())};
+        const same=m.claims.findIndex(c=>c.text===row.text);
+        if(same<0) m.claims.push(row); else m.claims[same]=row;
+        break;
+      }
       case 'style':{
         if(!m.scenes[a-1]||!['cover','contain'].includes(b)||!['normal','large'].includes(c)) throw Error('style ID nomor cover|contain normal|large');
         Object.assign(m.scenes[a-1],{fit:b,subtitle:c});
@@ -247,7 +304,7 @@ async function main(){
       default:throw Error('Perintah tidak dikenal. Lihat help.');
     }
     save(manifest,m);
-    return {id,updated:cmd,scenes:m.scenes.length,stories:m.stories.length,feeds:m.feeds.length};
+    return {id,updated:cmd,scenes:m.scenes.length,stories:m.stories.length,feeds:m.feeds.length,claims:m.claims?.length??0};
   }finally{unlinkSync(lock)}
 }
 try {const result=await main();if(result!==undefined) console.log(JSON.stringify(result,null,2))}

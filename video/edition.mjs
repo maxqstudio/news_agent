@@ -6,7 +6,10 @@ import {dirname, isAbsolute, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {EdgeTTS} from 'node-edge-tts';
-import {readyProject} from './project.mjs';
+import {readyProject, stageBrand, themeSettings} from './project.mjs';
+import {resolveTheme} from './theme.mjs';
+import {loadLexicon, speak, align} from './lexicon.mjs';
+import {ledgerMarkdown} from './claims.mjs';
 
 const require = createRequire(import.meta.url);
 const cli = resolve(dirname(require.resolve('@remotion/cli/package.json')), 'remotion-cli.js');
@@ -78,12 +81,22 @@ async function makeScene(scene, index, directory) {
   const mp3 = resolve(directory, `${stem}.mp3`);
   const voiceCache = resolve(directory, `${stem}.json`);
   const cached = await readFile(voiceCache, 'utf8').then(JSON.parse).catch(() => null);
+  const speech = speak(scene.narration, lexicon);
   let words = cached?.words;
-  if (cached?.voice !== voiceName || cached?.narration !== scene.narration || !words?.length || !await access(mp3).then(() => true, () => false)) {
-    const result = await synthesize(scene.narration);
+  if (cached?.voice !== voiceName || cached?.narration !== scene.narration || (cached?.spoken ?? scene.narration) !== speech.spoken || !words?.length || !await access(mp3).then(() => true, () => false)) {
+    const result = await synthesize(speech.spoken);
     words = result.words;
     await writeFile(mp3, result.audio);
-    await writeFile(voiceCache, JSON.stringify({voice: voiceName, narration: scene.narration, words}));
+    await writeFile(voiceCache, JSON.stringify({voice: voiceName, narration: scene.narration, spoken: speech.spoken, words}));
+  }
+  // Subtitle tetap memakai ejaan layar walau VO memakai ejaan lisan.
+  let shown = words;
+  if (speech.changed) {
+    shown = align(speech.segments, words);
+    if (!shown) {
+      console.warn(`Adegan ${index + 1}: subtitle tidak bisa dipetakan ke ejaan asli, memakai teks TTS.`);
+      shown = words;
+    }
   }
   const seconds = Number(remotion(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3], true).trim());
   if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`Durasi VO tidak terbaca pada adegan ${index + 1}`);
@@ -92,7 +105,7 @@ async function makeScene(scene, index, directory) {
   const wav = `${stem}.wav`;
   remotion(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', mp3, '-af', `apad,atrim=end_sample=${samples}`,
     '-ar', String(sampleRate), '-ac', '1', '-c:a', 'pcm_s16le', resolve(directory, wav)]);
-  return {...scene, frames, wav, captions: groupCaptions(words)};
+  return {...scene, frames, wav, spoken: speech.changed ? speech.spoken : undefined, captions: groupCaptions(shown)};
 }
 
 function renderOptions() {
@@ -116,6 +129,9 @@ const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
 const currentProject = readyProject();
 const voiceName=manifest.preferences?.voice==='Ardi'?'id-ID-ArdiNeural':'id-ID-GadisNeural';
 manifest.project ??= currentProject;
+const lexicon = loadLexicon(resolve(dirname(currentProject.config), 'lexicon.json'));
+const themeRaw = manifest.theme ?? themeSettings() ?? {};
+const theme = resolveTheme(themeRaw);
 await mkdir(resolve(directory, 'assets'), {recursive: true});
 const statusPath = resolve(directory, 'status.json');
 const status = {topic:manifest.topic, edition: manifest.edition, checkedAt: new Date().toISOString(), stories: manifest.stories ?? [], feeds: manifest.feeds ?? []};
@@ -165,7 +181,7 @@ try {
   await writeFile(resolve(directory, 'captions.srt'), captions.map(({start, end, text}, i) =>
     `${i + 1}\n${timestamp(start)} --> ${timestamp(end)}\n${text}\n`).join('\n'));
   await writeFile(resolve(directory, 'script.md'), `# ${manifest.edition}\n\n${scenes.map(scene =>
-    `## ${scene.title}\n\n${scene.narration}\n\n[${scene.sourceName}](${scene.sourceUrl})`).join('\n\n')}\n`);
+    `## ${scene.title}\n\n${scene.narration}\n\n${scene.spoken ? `Ejaan VO: ${scene.spoken}\n\n` : ''}[${scene.sourceName}](${scene.sourceUrl})`).join('\n\n')}\n`);
   let sourceOffset = 0;
   const sourceLines = scenes.map(scene => {
     const start = timestamp(sourceOffset);
@@ -178,9 +194,10 @@ try {
   });
   const candidates = (manifest.stories ?? []).map(story => [`- [${story.title}](${story.url})`,story.published,story.status,story.development,story.signal,story.checkedWib].filter(Boolean).join(' · '));
   const feeds = (manifest.feeds ?? []).map(feed => `- [${feed.name}](${feed.url}) · ${feed.status}`);
-  await writeFile(resolve(directory, 'sources.md'), `# Sumber edisi ${manifest.edition}\n\n## Segmen dan footage\n\n${sourceLines.join('\n')}\n\n## Berita tersedia\n\n${candidates.join('\n')}\n\n## Feed dan indeks yang dicek\n\n${feeds.join('\n')}\n`);
+  await writeFile(resolve(directory, 'sources.md'), `# Sumber edisi ${manifest.edition}\n\n## Segmen dan footage\n\n${sourceLines.join('\n')}\n\n## Berita tersedia\n\n${candidates.join('\n')}\n\n## Feed dan indeks yang dicek\n\n${feeds.join('\n')}\n${ledgerMarkdown(manifest.claims)}`);
   const props = resolve(directory, 'props.json');
-  await writeFile(props, JSON.stringify({edition: manifest.edition, title: manifest.project.title, scenes, voice: 'vo.wav'}, null, 2));
+  const brand = stageBrand(directory, themeRaw);
+  await writeFile(props, JSON.stringify({edition: manifest.edition, title: manifest.project.title, scenes, voice: 'vo.wav', theme: themeRaw, brand}, null, 2));
   const pending = resolve(directory, 'news.rendering.mp4');
   remotion(['render', 'News.jsx', 'News', pending, '--codec=h264', '--audio-codec=aac', ...renderOptions(),
     `--props=${props}`, `--public-dir=${directory}`, '--is-production=false', '--log=error']);
@@ -188,7 +205,7 @@ try {
   const metadata = JSON.parse(remotion(['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', pending], true));
   const video = metadata.streams.find(stream => stream.codec_type === 'video');
   const sound = metadata.streams.find(stream => stream.codec_type === 'audio');
-  if (video?.width !== 1080 || video.height !== 1920 || video.codec_name !== 'h264' || sound?.codec_name !== 'aac'
+  if (video?.width !== theme.width || video.height !== theme.height || video.codec_name !== 'h264' || sound?.codec_name !== 'aac'
       || Math.abs(Number(metadata.format.duration) * 1000 - offset) > 150) throw new Error('Pemeriksaan durasi, gambar, atau audio MP4 gagal.');
   await rename(pending, resolve(directory, 'news.mp4'));
   await writeFile(statusPath, JSON.stringify({...status, status: 'rendered', seconds: Number(metadata.format.duration),

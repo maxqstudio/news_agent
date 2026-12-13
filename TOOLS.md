@@ -13,6 +13,23 @@ brand cover 'C:\Media\sampul.jpg'
 brand name 'Nama baru'
 brand title 'Judul baru'
 brand hashtags '#Tagar'
+brand logo 'C:\Media\logo.png'
+theme
+theme template sorot
+theme format 4:5
+theme color accent '#E63946'
+theme font heading Poppins
+theme font body 'C:\Fonts\Merek.ttf'
+theme logo kanan-atas
+theme watermark kanan-atas 0.8
+theme date footer
+theme safezone reels
+theme reset
+theme preview
+lexicon
+lexicon 'BMKG' 'be em ka ge'
+lexicon 'WIB' off
+lexicon test 'Gempa terjadi pukul 09.15 WIB'
 project
 pref
 pref voice Ardi
@@ -26,6 +43,10 @@ help
 ```
 
 Gunakan init sekali bila installer belum membuat proyek. setup menampilkan pengaturan. source tanpa argumen menampilkan daftar tambahan. pref menerima satu pasangan kunci dan nilai. voice memakai Gadis atau Ardi, fit memakai cover atau contain, subtitle memakai normal atau large. seconds adalah target 5–180 detik. audience, category, region, platform dan tone adalah arahan editorial. Preferensi disalin ketika edisi dibuat. category juga dipakai untuk kueri Google News bawaan.
+
+theme mengatur tampilan video sekali per proyek. Template: klasik (tampilan v1.1), sorot (visual layar penuh, judul di bawah) dan kartu (latar terang, visual dalam kartu). Format: 9:16, 4:5, 1:1, 16:9. Warna: background, panel, accent, text, muted, line dalam #RRGGBB. Font: Arial, Inter, Montserrat, Poppins, Oswald, Bebas Neue, Plus Jakarta Sans, Roboto, Lato, Anton, Open Sans (font Google diunduh saat render) atau file TTF/OTF/WOFF yang disalin ke branding. Logo memakai brand logo, atau foto profil bila kosong. watermark menaruh logo transparan di pojok visual (kiri-atas, kanan-atas, kiri-bawah, kanan-bawah atau tidak; opasitas 0.1–1, bawaan 0.8). date menaruh tanggal di header, footer atau tidak sama sekali. safezone reels (bawaan untuk 9:16) mengikuti zona aman Reels Meta: judul dan subtitle berada di atas 35% bawah layar, catatan visual dan sumber di atas 20% bawah, sisi 6%, sehingga tidak tertutup nama halaman dan caption Facebook. Pada mode ini subtitle tampil di bagian bawah visual dan watermark selalu di pojok atas. safezone tidak memakai tata letak penuh tanpa zona aman. Ganti template mengembalikan warna dan font ke bawaan template itu. theme preview membuat `project/branding/theme-preview.png` dari sampul proyek dan melaporkan peringatan kontras. Tema disalin ke edisi saat dibuat; edisi yang dibuat sebelum tema dipilih memakai tema proyek saat render.
+
+lexicon menyimpan ejaan lisan di `project/lexicon.json` dan menimpa bawaan `video/lexicon.json`. Pencocokan memakai kata utuh dan peka huruf besar. off mematikan entri. Ejaan lisan hanya untuk VO; subtitle dan layar tetap memakai teks narasi. Bila urutan kata TTS tidak bisa dipetakan, subtitle memakai teks TTS dan muncul peringatan saat render.
 
 ## Riset
 
@@ -72,9 +93,14 @@ import ID file
 inspect ID assets/file.mp4 1 3
 clip ID assets/file.mp4 5 12
 scene ID 1 judul kategori narasi penerbit URLartikel assets/file.mp4 kredit URLvisual 0 5
+speaker ID 1 'Nama Narasumber' 'Jabatan' 2 6
+speaker ID 1 hapus
 visual ID 1 'Kategori' 'Catatan visual atau konteks arsip ≤150 karakter' 'Kredit singkat ≤85 karakter'
 style ID 1 contain normal
 caption ID 'Ringkasan'
+claim ID 'BMKG mencatat gempa M5,6 pukul 09.15 WIB' 'https://www.bmkg.go.id/...' 'https://www.antaranews.com/...'
+claim ID
+claim ID hapus 2
 validate ID
 preview ID
 thumbnail ID 1
@@ -82,6 +108,10 @@ render ID
 qa ID
 approve ID 'Hasil pemeriksaan manual'
 ```
+
+speaker menampilkan lower-third nama (≤40 karakter) dan jabatan (≤60 karakter) narasumber pada adegan itu. Dua angka terakhir opsional: detik mulai dalam adegan (bawaan 0,5) dan durasi tampil (bawaan sampai akhir adegan). Preview selalu menampilkannya penuh. Nama narasumber yang belum ada di claim ledger memberi peringatan.
+
+Claim ledger: setiap angka dan kutipan langsung dalam narasi wajib muncul di teks salah satu klaim, atau validate gagal. Nama berhuruf kapital yang belum tercatat dan klaim satu sumber hanya menjadi peringatan. Angka yang ditulis dengan kata tidak terdeteksi, jadi tulis angka dengan digit. Ledger masuk ke `sources.md`.
 
 Pilih build **atau** start. Build hanya membuka edisi dari snapshot. Agent melanjutkan verifikasi, naskah, scene dan render. Perbarui key candidate-N dengan URL penerbit. Gunakan URL identik di story dan scene. Dua angka terakhir scene adalah offset lokal dan timecode asli dalam detik. Untuk foto boleh dihilangkan. Ulang nomor adegan untuk mengganti isinya. Isi `kategori` (`label`) maksimal 35 karakter dan gunakan `visual` untuk menaruh catatan/disclaimer visual kecil di bawah video/foto, bukan di header. Bahan kerja disimpan di `project/work/YYYY-MM-DD/HHMM/`, dan saat `approve` hanya `news.mp4` serta `description.txt` yang disalin ke `output/YYYY-MM-DD/HHMM/`.
 

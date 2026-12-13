@@ -36,7 +36,8 @@ Mulai dari feed yang sudah diuji. Untuk menemukan headline dengan trafik terting
 
 - Jadikan artikel asli dasar setiap segmen. Ambil fakta, angka, nama, kronologi, dan pernyataan penting langsung dari tautan berita. Parafrasekan narasi reporter menjadi bahasa lisan yang ringkas. Gunakan kutipan langsung yang pendek jika pilihan katanya penting dan sebutkan siapa yang mengucapkannya.
 - Mulai dari fakta terbaru, lalu jelaskan dampak dan konteks seperlunya. Kaitkan angka yang berubah dengan sumber dan waktu. Sebutkan batas konfirmasi tanpa mengubah dugaan menjadi fakta. Sertakan URL rujukan pada segmen naskah dan di `sources.md`.
-- Gunakan penyedia TTS yang tersedia dengan suara Bahasa Indonesia (`id-ID`) atau rekaman yang disediakan pengguna. Periksa cara baca nama, singkatan, lokasi, dan angka sebelum merender. Jika perlu, tulis ejaan fonetis pada input TTS saja. Cocokkan subtitle dengan naskah dan waktu VO yang benar-benar terdengar.
+- Catat setiap angka, kutipan langsung dan nama penting yang dibacakan sebagai klaim dengan URL bukti (`claim`). Klaim dengan dua sumber independen lebih kuat; klaim satu sumber diatribusikan dalam narasi.
+- Gunakan penyedia TTS yang tersedia dengan suara Bahasa Indonesia (`id-ID`) atau rekaman yang disediakan pengguna. Periksa cara baca nama, singkatan, lokasi, dan angka sebelum merender. Tulis ejaan fonetis hanya di kamus pelafalan (`lexicon`), bukan di narasi, agar subtitle tetap memakai ejaan asli. Cocokkan subtitle dengan naskah dan waktu VO yang benar-benar terdengar.
 - Cocokkan setiap segmen dengan klip dan kreditnya. Serahkan data adegan, naskah, aset, VO, subtitle, dan daftar berita yang tersedia ke tahap perakitan Remotion.
 
 ## Render dan QA

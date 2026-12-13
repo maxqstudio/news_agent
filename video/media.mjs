@@ -2,14 +2,17 @@ import {execFileSync} from 'node:child_process';
 import {join,resolve,basename} from 'node:path';
 import {existsSync,readFileSync,writeFileSync,mkdirSync,statSync,readdirSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
+import {resolveTheme} from './theme.mjs';
 
-const bins=join(import.meta.dirname,'node_modules/@remotion/compositor-win32-x64-msvc');
-const ytdlp=join(import.meta.dirname,'.bin/yt-dlp.exe');
+const windows=process.platform==='win32';
+export const bins=join(import.meta.dirname,'node_modules/@remotion',windows?'compositor-win32-x64-msvc':process.platform==='darwin'?'compositor-darwin-'+process.arch:'compositor-linux-'+process.arch+'-gnu');
+const exe=name=>join(bins,windows?name+'.exe':name);
+const ytdlp=join(import.meta.dirname,windows?'.bin/yt-dlp.exe':'.bin/yt-dlp');
 const run=(exe,args)=>execFileSync(exe,args,{encoding:'utf8',timeout:300000,maxBuffer:8e6,windowsHide:true});
-const ff=(...args)=>run(join(bins,'ffmpeg.exe'),['-nostdin','-v','error','-xerror',...args]);
-export const probe=file=>JSON.parse(run(join(bins,'ffprobe.exe'),['-v','error','-show_entries','stream=codec_type,codec_name,width,height,duration,avg_frame_rate:format=duration','-of','json',file]));
+const ff=(...args)=>run(exe('ffmpeg'),['-nostdin','-v','error','-xerror',...args]);
+export const probe=file=>JSON.parse(run(exe('ffprobe'),['-v','error','-show_entries','stream=codec_type,codec_name,width,height,duration,avg_frame_rate:format=duration','-of','json',file]));
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
-export const doctor=()=>Object.fromEntries([ytdlp,join(bins,'ffmpeg.exe'),join(bins,'ffprobe.exe'),...['@remotion/cli','node-edge-tts','cheerio','fast-xml-parser'].map(n=>join(import.meta.dirname,'node_modules',n))].map(f=>[f,existsSync(f)]));
+export const doctor=()=>Object.fromEntries([ytdlp,exe('ffmpeg'),exe('ffprobe'),...['@remotion/cli','node-edge-tts','cheerio','fast-xml-parser'].map(n=>join(import.meta.dirname,'node_modules',n))].map(f=>[f,existsSync(f)]));
 export function local(dir,name){
   if(!/^assets\/[a-zA-Z0-9_-]+\.(mp4|webm|mov|mkv|jpg|jpeg|webp|png)$/i.test(name)) throw Error('Gunakan assets/nama.mp4 atau assets/nama.jpg');
   return resolve(dir,name);
@@ -62,9 +65,10 @@ export function qa(dir){
   const info=probe(movie),v=info.streams.find(s=>s.codec_type==='video'),a=info.streams.find(s=>s.codec_type==='audio');
   const duration=Number(info.format.duration),voice=Number(probe(vo).format.duration);
   const issues=[];
-  if(v?.width!==1080||v?.height!==1920||v?.codec_name!=='h264'||v?.avg_frame_rate!=='30/1'||a?.codec_name!=='aac') issues.push('Format MP4');
+  const look=resolveTheme(read(join(dir,'props.json')).theme);
+  if(v?.width!==look.width||v?.height!==look.height||v?.codec_name!=='h264'||v?.avg_frame_rate!=='30/1'||a?.codec_name!=='aac') issues.push('Format MP4');
   if(!(Math.abs(duration-voice)<.2)) issues.push('Durasi VO');
-  const decode=(file,args)=>execFileSync(join(bins,'ffmpeg.exe'),['-nostdin','-v','error','-xerror','-i',file,...args,'pipe:1'],{maxBuffer:64*1024*1024,timeout:300000,windowsHide:true});
+  const decode=(file,args)=>execFileSync(exe('ffmpeg'),['-nostdin','-v','error','-xerror','-i',file,...args,'pipe:1'],{maxBuffer:64*1024*1024,timeout:300000,windowsHide:true});
   const gray=decode(movie,['-an','-vf','scale=32:18','-pix_fmt','gray','-c:v','rawvideo','-f','image2pipe']);
   let dark=0, longest=0;
   for(let i=0;i<gray.length;i+=576){

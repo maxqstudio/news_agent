@@ -6,6 +6,7 @@ import {read,save} from './workspace.mjs';
 import {validate,preview,quality,approve} from './production.mjs';
 import {history,readPage,search} from './research.mjs';
 import {published,match} from './discovery.mjs';
+import {project} from './project.mjs';
 
 export function lastOpen(root){
   const pending=history(root).filter(s=>['active','failed','partial','rendered','review','qa_failed'].includes(s.status)&&existsSync(join(root,s.id,'workflow.json')));
@@ -21,6 +22,14 @@ export function checkpoint(dir,stage,extra={}){
   save(join(dir,'workflow.json'),event);
   appendFileSync(join(dir,'events.jsonl'),JSON.stringify(event)+'\n');
   return event;
+}
+
+// Bila tema belum dipilih, agent menanyakan pengguna sekali (template atau
+// bebas) tanpa menghentikan riset. Edisi tetap bisa jalan dengan klasik 9:16.
+function layout(m){
+  if(m.theme) return {};
+  const info=project();
+  return info.layout?{layout:info.layout,themeOptions:'theme'}:{};
 }
 
 export async function advance(root,id,action,note,number='1'){
@@ -65,13 +74,13 @@ export async function advance(root,id,action,note,number='1'){
       }catch(error){research={error:error.message,alternative:'Gunakan scan, web, article atau browser.'}}
     }
     return result('verify','Verifikasi artikel dan perkembangan. Catat feed dan story berstatus dipilih lalu resume '+id,
-      {research,storyKey:candidate?.key??'utama',previous:match(published(root),candidate??{title:m.topic,url:target}),preferences:m.preferences});
+      {research,storyKey:candidate?.key??'utama',previous:match(published(root),candidate??{title:m.topic,url:target}),preferences:m.preferences,...layout(m)});
   }
   const missing=[];
   if(!m.feeds.length) missing.push('feed');
   if(!m.scenes.some(s=>s.kind==='video')) missing.push('find-footage, video/import, inspect, scene');
   if(!m.description?.trim()) missing.push('caption');
-  if(missing.length) return result('prepare','Lengkapi bahan lalu resume '+id,{missing,source:chosen.url,scenes:m.scenes.length});
+  if(missing.length) return result('prepare','Lengkapi bahan lalu resume '+id+'. Catat setiap angka, nama penting dan kutipan dengan claim ID sebelum resume.',{missing,source:chosen.url,scenes:m.scenes.length,claims:m.claims?.length??0,...layout(m)});
   const validation=validate(dir,m,root);
   if(!validation.valid) return result('repair','Koreksi input lalu resume '+id,validation);
   const digest=createHash('sha256').update(JSON.stringify(m)).update(JSON.stringify(m.scenes.map(s=>statSync(join(dir,s.asset)).mtimeMs))).digest('hex');

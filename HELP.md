@@ -7,6 +7,7 @@ Ketik satu perintah di chat Hermes dari folder proyek. /news_agent juga bisa dig
 | /news-agent help | Buka panduan ini tanpa membuat edisi |
 | /news-agent help tools | Lihat seluruh sintaks teknis |
 | /news-agent setup | Lengkapi branding dan preferensi |
+| /news-agent theme | Pilih template layout atau atur warna, font, logo dan format sendiri |
 | /news-agent discover | Cari hingga 10 kandidat berita |
 | /news-agent trending | Lihat tren Indonesia dan dunia |
 | /news-agent search banjir Jakarta | Riset topik tanpa memproduksi video |
