@@ -1,4 +1,4 @@
-import {writeFileSync,existsSync,mkdirSync,unlinkSync,statSync,copyFileSync,constants,renameSync} from 'node:fs';
+import {readFileSync,writeFileSync,existsSync,mkdirSync,unlinkSync,statSync,copyFileSync,constants,renameSync} from 'node:fs';
 import {resolve,join,extname,relative} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {preferences,sourceList,setup,cleanup,read,save} from './workspace.mjs';
@@ -10,8 +10,10 @@ import {history,scan,readPage,trends,search,web} from './research.mjs';
 import {doctor,download,inspect,local,findVideos,clip} from './media.mjs';
 
 import {initProject,project,setBrand,readyProject} from './project.mjs';
-const [cmd='help',id,...args]=process.argv.slice(2);
+import {advance,logs,lastOpen,checkpoint} from './orchestrator.mjs';
+let [cmd='help',id,...args]=process.argv.slice(2);
 const help=[
+ 'run "topik atau URL" [tanggal HH00] | run --pick nomor token | resume [ID] [checked nomor] | cancel [ID] | logs [ID]',
  'setup | pref [key value] | source [nama URL] | cleanup [hari] [apply] | update',
  'discover [kata] | trending [negara] | rank [token] | dedup judul | verify URL URL ... | find-footage kata [URL]',
  'build nomor [token] | validate ID | preview ID | thumbnail ID [nomor] | status [ID] | retry ID | approve ID catatan',
@@ -43,6 +45,10 @@ function slot(date,hh){
   return result;
 }
 async function main(){
+  if(cmd==='help'&&id!=='tools'){
+    console.log(readFileSync(join(import.meta.dirname,'../HELP.md'),'utf8'));
+    return;
+  }
   if(cmd==='init') return initProject(id,...args);
   if(cmd==='project') return project();
   if(cmd==='brand') return setBrand(id,args[0]);
@@ -61,6 +67,17 @@ async function main(){
   if(cmd==='pref'||cmd==='source'){project();return cmd==='pref'?preferences(id,...args):sourceList(id,...args)}
   if(cmd==='cleanup') return cleanup(id,...args);
   const root=['help','doctor'].includes(cmd)?null:readyProject().output;
+  const running=cmd==='run';
+  if(running){
+    if(!id) return discover(root);
+    if(id==='--pick'){
+      id=args.shift();
+      if(!id||!args[0]) throw Error('run --pick NOMOR TOKEN');
+      cmd='build';
+    }else cmd='start';
+  }
+  if(!id&&cmd==='logs') id=history(root).find(s=>existsSync(join(root,s.id,'workflow.json')))?.id;
+  if(!id&&['resume','retry','cancel'].includes(cmd)) id=lastOpen(root);
   let selection,topic=id;
   if(cmd==='build'){
     selection=shortlist(args[0]);
@@ -75,7 +92,7 @@ async function main(){
     case 'dedup':return {previous:match(published(root),{title:id,url:''})};
     case 'find-footage':return footage(id,...args);
     case 'trending':return trends(id);
-    case 'status':if(!id)return history(root).slice(0,5).map(({id,status,checkedAt,topic,error})=>({id,status,checkedAt,topic,error}));break;
+    case 'status':if(!id)return history(root).slice(0,5).map(({id,status,checkedAt,topic,error})=>({id,status,stage:logs(join(root,id)).at(-1)?.stage,checkedAt,topic,error}));break;
     case 'doctor':{
       const checks=doctor();
       if(Object.values(checks).includes(false)) process.exitCode=1;
@@ -110,23 +127,36 @@ async function main(){
       const stories=(selection?.candidates??[]).map(s=>({key:'candidate-'+s.number,title:s.title,url:s.url,published:s.published,status:s.number===+id?'perlu verifikasi':'tidak dipilih',development:'',signal:JSON.stringify(s.signal??s.domains),checkedWib:selection.checkedWib}));
       save(join(dir,'edition.json'),{edition,project:{name,title,hashtags},preferences:preferences(),topic,description:'',scenes:[],stories,feeds:selection?.feeds??[]});
       save(join(dir,'status.json'),{status:'active',topic,checkedAt:new Date().toISOString()});
-      return {id:key,dir,topic,...pick};
+      if(!running) return {id:key,dir,topic,...pick};
+      id=key;
+      cmd='resume';
+      args=[];
+      checkpoint(dir,'created');
+      break;
     }
   }
   if(!/^\d{4}-\d\d-\d\d\/(?:[01]\d|2[0-3])(?:00|30)$/.test(id)) throw Error('Gunakan ID YYYY-MM-DD/HHMM. Lihat help.');
   const dir=join(root,id),manifest=join(dir,'edition.json'),status=join(dir,'status.json');
   const lock=join(dir,'.news_agent.lock');
+  if(cmd==='logs') return logs(dir);
   if(cmd==='report'||cmd==='status'){
     const state=read(status),m=existsSync(manifest)?read(manifest):{};
     const files=['news.mp4','description.txt','script.md','vo.wav','sources.md','captions.srt','thumbnail.png','qa.json'].filter(f=>existsSync(join(dir,f)));
-    const summary={id,dir,locked:existsSync(lock),status:state.status,topic:m.topic,seconds:state.seconds,technical:state.technical,error:state.error,scenes:m.scenes?.length,files};
+    const summary={id,dir,locked:existsSync(lock),stage:logs(dir).at(-1)?.stage,status:state.status,topic:m.topic,seconds:state.seconds,technical:state.technical,error:state.error,scenes:m.scenes?.length,files};
     if(cmd==='status') return summary;
     return {...state,...summary,feeds:m.feeds,stories:m.stories,qa:files.includes('qa.json')?read(join(dir,'qa.json')):null};
   }
   if(cmd==='show') return read(manifest);
   if(cmd==='inspect') return inspect(dir,...args);
+  if(existsSync(lock)) throw Error('Edisi terkunci. Tunggu proses aktif selesai lalu ulangi perintah.');
   writeFileSync(lock,String(process.pid),{flag:'wx'});
   try{
+    const managed=existsSync(join(dir,'workflow.json'));
+    if(['resume','cancel'].includes(cmd)||managed&&['retry','approve'].includes(cmd)){
+      return await advance(root,id,cmd,...args);
+    }
+    if(read(status).status==='cancelled') throw Error('Edisi sudah dibatalkan.');
+    if(managed&&cmd==='render') throw Error('Gunakan resume untuk edisi orchestrator.');
     if(cmd==='revise'){
       requireArgs(1);
       const state=read(status);
@@ -138,6 +168,7 @@ async function main(){
         if(existsSync(join(dir,f))) renameSync(join(dir,f),join(backup,f==='news.mp4'?'previous.mp4':f));
       }
       save(status,{status:'active',reason:args[0],checkedAt:new Date().toISOString()});
+      if(managed) checkpoint(dir,'revision');
       return {id,backup};
     }
     if(cmd==='approve') return approve(dir,id,args[0]);
@@ -183,6 +214,7 @@ async function main(){
         const text=m.draft||m.scenes.map(s=>s.narration+'\n'+s.sourceUrl).join('\n\n');
         if(text) save(join(dir,'script.md'),text+'\n\n'+m.stories.map(s=>s.url).join('\n'));
         save(status,{status:a,reason:b,topic:m.topic,checkedAt:new Date().toISOString(),stories:m.stories,feeds:m.feeds});
+        if(managed) checkpoint(dir,a,{reason:b});
         return {id,status:a};
       }
       case 'validate':{
@@ -203,5 +235,5 @@ async function main(){
     return {id,updated:cmd,scenes:m.scenes.length,stories:m.stories.length,feeds:m.feeds.length};
   }finally{unlinkSync(lock)}
 }
-try {console.log(JSON.stringify(await main(),null,2))}
+try {const result=await main();if(result!==undefined) console.log(JSON.stringify(result,null,2))}
 catch(error){console.error(JSON.stringify({command:cmd,error:error.message.slice(-1700)}));process.exitCode=1}

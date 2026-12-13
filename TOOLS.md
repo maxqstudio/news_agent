@@ -39,6 +39,21 @@ Gunakan init sekali bila installer belum membuat proyek. setup menampilkan penga
 
 ## Produksi
 
+Jalur utama Hermes memakai orchestrator. Gunakan salah satu bentuk run sesuai permintaan pengguna.
+
+```text
+run 'topik atau URL' [tanggal HH00]
+run --pick nomor token
+resume ID
+resume ID checked nomorThumbnail
+logs ID
+cancel ID
+```
+
+Run tanpa argumen menghasilkan shortlist. Setelah run dengan topik, ikuti next, isi data editorial memakai perintah di bawah, lalu resume. Hanya gunakan checked setelah memeriksa preview. Perubahan manifest memerlukan preview baru. Status dan log disimpan di folder edisi dalam workflow.json dan events.jsonl. Cancel berlaku di antara tahap dan mempertahankan file. Untuk edisi yang dikelola orchestrator gunakan resume sebagai pengganti render langsung.
+
+Perintah tingkat rendah untuk input dan produksi manual
+
 ```text
 slot [tanggal HH00]
 build nomor token

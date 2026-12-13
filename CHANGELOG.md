@@ -1,5 +1,10 @@
 # Perubahan
 
+## 1.1.0
+
+- Alias Hermes /news-agent dengan bantuan singkat dan referensi tools.
+- Run dari URL, topik atau pilihan bernomor. Checkpoint, log, resume, pembatalan antar tahap dan render setelah pemeriksaan storyboard.
+
 ## 1.0.0
 
 - Onboarding dan preferensi per proyek, termasuk pilihan suara dan tampilan subtitle.
