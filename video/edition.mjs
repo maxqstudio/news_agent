@@ -29,7 +29,10 @@ function videoDescription(manifest) {
   const articles = new Map(manifest.scenes.map(scene => [scene.sourceUrl, scene.sourceName]));
   const visuals = new Map(manifest.scenes.map(scene => [scene.footageUrl, scene.credit]));
   const lines = (entries) => [...entries].map(([url, name]) => `${name}\n${url}`).join('\n\n');
-  return `${manifest.project.name} | ${manifest.edition}\n\n${intro}\n\nSumber berita\n\n${lines(articles)}\n\nKredit visual\n\n${lines(visuals)}\n\n${manifest.project.hashtags ?? ''}`.trimEnd()+'\n';
+  const international = manifest.scenes.length && !manifest.scenes.some(s => /^nasional$/i.test(s.label?.trim() || '')) && manifest.scenes.some(s => /internasional|mancanegara|dunia|global/i.test(s.label || ''));
+  const rawTags = manifest.hashtags ?? manifest.project.hashtags ?? '';
+  const tags = international ? rawTags.replace(/#BeritaIndonesia\b/gi, '#BeritaMancanegara') : rawTags;
+  return `${manifest.project.name} | ${manifest.edition}\n\n${intro}\n\nSumber berita\n\n${lines(articles)}\n\nKredit visual\n\n${lines(visuals)}\n\n${tags}`.trimEnd()+'\n';
 }
 
 function groupCaptions(words) {
