@@ -34,8 +34,8 @@ function main() {
       return;
     }
 
-    const outputRoot = project().output;
-    const result = getRunSlot({...options, outputRoot});
+    const {output:outputRoot,work:workRoot} = project();
+    const result = getRunSlot({...options, outputRoot,workRoot});
     if (result.relativeFolder) result.relativeFolder = path.relative(path.resolve(import.meta.dirname,'..'),path.join(outputRoot,result.date,result.selectedSlot));
     const output = {
       ...result,

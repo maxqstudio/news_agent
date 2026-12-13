@@ -1,7 +1,8 @@
 param(
   [string]$Name,
   [string]$Title = $Name,
-  [string]$Hashtags = ''
+  [string]$Hashtags = '',
+  [string]$SearxngUrl = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -46,5 +47,9 @@ if (!(Test-Path 'project/project.json')) {
   node video/news_agent.mjs setup
 }
 if ($LASTEXITCODE -ne 0) {throw 'Periksa konfigurasi proyek'}
+if ($SearxngUrl) {
+  node video/news_agent.mjs searxng $SearxngUrl
+  if ($LASTEXITCODE -ne 0) {throw 'Periksa URL SearXNG'}
+}
 node video/news_agent.mjs doctor
 if ($LASTEXITCODE -ne 0) {throw 'Periksa instalasi tools'}

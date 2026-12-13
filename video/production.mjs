@@ -6,6 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {read,save,folder} from './workspace.mjs';
 import {local,probe,qa} from './media.mjs';
 import {published,match} from './discovery.mjs';
+import {deliver} from './delivery.mjs';
 
 export function validate(dir,m,root){
   const issues=[],warnings=[];
@@ -38,7 +39,8 @@ export function validate(dir,m,root){
         else if(available<estimate) warnings.push(n+': klip mungkin lebih pendek dari VO');
       }
     }catch{issues.push(n+': cek file '+s.asset)}
-    if(s.title.length>95||s.label.length>52||s.credit.length>90) warnings.push(n+': teks panjang, cek preview');
+    if(s.title.length>95||s.label.length>35||(s.visualCredit||s.credit).length>85) warnings.push(n+': teks panjang, gunakan visual dan cek preview');
+    if(s.label.length>150&&!s.visualNote) issues.push(n+': ringkas catatan visual menjadi maksimal 150 karakter');
   }
   if(seconds>(m.preferences?.seconds??90)) warnings.push('Perkiraan VO melebihi target');
   return {valid:!issues.length,issues,warnings,estimatedSeconds:Math.ceil(seconds)};
@@ -81,10 +83,11 @@ export function quality(dir){
 export function approve(dir,id,note){
   const status=join(dir,'status.json'),state=read(status);
   if(state.status!=='review'||read(join(dir,'qa.json')).technical!=='passed'||!note?.trim()) throw Error('Perlu QA lulus dan catatan pemeriksaan editorial');
-  const result={...state,status:'success',review:note,approvedAt:new Date().toISOString()};
+  const files=deliver(dir,id);
+  const result={...state,status:'success',files,review:note,approvedAt:new Date().toISOString()};
   const log=join(folder,'history');
   mkdirSync(log,{recursive:true});
   save(join(log,id.replace('/','-')+'.json'),result);
   save(status,result);
-  return {id,status:'success',files:read(join(dir,'qa.json')).files};
+  return {id,status:'success',files,sources:join(dir,'sources.md')};
 }

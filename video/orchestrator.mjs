@@ -59,7 +59,7 @@ export async function advance(root,id,action,note,number='1'){
           research={url:data.url,title:data.title,published:data.published,excerpt:data.paragraphs.slice(0,650),media:data.media.slice(0,3)};
         }else{
           const data=await search(target,'ID','1');
-          research={checkedWib:data.checkedWib,items:data.items.slice(0,4).map(s=>({title:s.title,domain:s.domain,published:s.published}))};
+          research={checkedWib:data.checkedWib,provider:data.provider??'Google News',searxError:data.searxError,items:data.items.slice(0,4).map(s=>({title:s.title,domain:s.domain,link:s.link,published:s.published}))};
         }
         save(file,research);
       }catch(error){research={error:error.message,alternative:'Gunakan scan, web, article atau browser.'}}

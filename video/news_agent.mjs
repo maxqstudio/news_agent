@@ -11,8 +11,12 @@ import {doctor,download,inspect,local,findVideos,clip} from './media.mjs';
 
 import {initProject,project,setBrand,readyProject} from './project.mjs';
 import {advance,logs,lastOpen,checkpoint} from './orchestrator.mjs';
+import {organize} from './delivery.mjs';
+import {provider,searx} from './searxng.mjs';
 let [cmd='help',id,...args]=process.argv.slice(2);
 const help=[
+ 'searxng [URL|off] | searx "kata" [general|news|videos|images]',
+ 'organize [apply] | visual ID nomor kategori catatan kreditSingkat',
  'run "topik atau URL" [tanggal HH00] | run --pick nomor token | resume [ID] [checked nomor] | cancel [ID] | logs [ID]',
  'setup | pref [key value] | source [nama URL] | cleanup [hari] [apply] | update',
  'discover [kata] | trending [negara] | rank [token] | dedup judul | verify URL URL ... | find-footage kata [URL]',
@@ -39,8 +43,8 @@ function https(u){
   return u;
 }
 function slot(date,hh){
-  const outputRoot=project().output;
-  const result=getRunSlot({date,slot:hh,outputRoot});
+  const {output:outputRoot,work:workRoot}=project();
+  const result=getRunSlot({date,slot:hh,outputRoot,workRoot});
   if(result.selectedSlot) result.relativeFolder=relative(resolve(import.meta.dirname,'..'),join(outputRoot,result.date,result.selectedSlot));
   return result;
 }
@@ -66,7 +70,9 @@ async function main(){
   }
   if(cmd==='pref'||cmd==='source'){project();return cmd==='pref'?preferences(id,...args):sourceList(id,...args)}
   if(cmd==='cleanup') return cleanup(id,...args);
-  const root=['help','doctor'].includes(cmd)?null:readyProject().output;
+  if(cmd==='organize') return organize(id==='apply');
+  if(cmd==='searxng') return provider(id);
+  const root=['help','doctor'].includes(cmd)?null:readyProject().work;
   const running=cmd==='run';
   if(running){
     if(!id) return discover(root);
@@ -99,6 +105,7 @@ async function main(){
       return checks;
     }
     case 'search':return search(id,...args);
+    case 'searx':return searx(id,...args);
     case 'web':{
       try{return await web(id)}
       catch(error){
@@ -142,9 +149,11 @@ async function main(){
   if(cmd==='report'||cmd==='status'){
     const state=read(status),m=existsSync(manifest)?read(manifest):{};
     const files=['news.mp4','description.txt','script.md','vo.wav','sources.md','captions.srt','thumbnail.png','qa.json'].filter(f=>existsSync(join(dir,f)));
-    const summary={id,dir,locked:existsSync(lock),stage:logs(dir).at(-1)?.stage,status:state.status,topic:m.topic,seconds:state.seconds,technical:state.technical,error:state.error,scenes:m.scenes?.length,files};
+    const upload=join(project().output,id);
+    const pair=['news.mp4','description.txt'].map(f=>join(upload,f));
+    const summary={id,dir,locked:existsSync(lock),stage:logs(dir).at(-1)?.stage,status:state.status,topic:m.topic,seconds:state.seconds,technical:state.technical,error:state.error,scenes:m.scenes?.length,files:pair.every(f=>existsSync(f))?pair:[]};
     if(cmd==='status') return summary;
-    return {...state,...summary,feeds:m.feeds,stories:m.stories,qa:files.includes('qa.json')?read(join(dir,'qa.json')):null};
+    return {...state,...summary,workFiles:files,feeds:m.feeds,stories:m.stories,qa:files.includes('qa.json')?read(join(dir,'qa.json')):null};
   }
   if(cmd==='show') return read(manifest);
   if(cmd==='inspect') return inspect(dir,...args);
@@ -181,6 +190,12 @@ async function main(){
       if(index<0) list.push(row); else list[index]=row;
     };
     switch(cmd){
+      case 'visual':{
+        requireArgs(4);
+        if(!m.scenes[a-1]||b.length>35||c.length>150||d.length>85) throw Error('Periksa nomor, kategori ≤35, catatan ≤150 dan kredit ≤85 karakter');
+        Object.assign(m.scenes[a-1],{label:b,visualNote:c,visualCredit:d});
+        break;
+      }
       case 'feed':requireArgs(3);upsert(m.feeds,'url',{name:a,url:https(b),status:c});break;
       case 'story':requireArgs(7);upsert(m.stories,'key',{key:a,title:b,url:https(c),published:d,status:e,development:f,signal:g,checkedWib:wib(new Date())});break;
       case 'caption':requireArgs(1);m.description=a;break;

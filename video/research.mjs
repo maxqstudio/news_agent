@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readdirSync,readFileSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {wib} from './run-slot.mjs';
+import {enabled,searx} from './searxng.mjs';
 
 export function history(root) {
   const dirs=(p,re)=>existsSync(p)?readdirSync(p).filter(n=>re.test(n)).sort().reverse():[];
@@ -37,6 +38,13 @@ export function scan(root,term=''){
     checkTime:sorted.filter(i=>!i.publishedAt||Date.parse(i.publishedAt)>now),note:'RSS terbatas 18 item/feed. Urutan waktu, cek ranking dan perkembangan secara terpisah.'};
 }
 export async function search(query,region='ID',days='1'){
+  if(enabled()&&days==='1'&&['ID','US'].includes(region)){
+    try{return await searx(query,'news',region==='ID'?'id':'en')}
+    catch(error){return {...await googleNews(query,region,days),fallback:'Google News',searxError:error.message}}
+  }
+  return googleNews(query,region,days);
+}
+export async function googleNews(query,region='ID',days='1'){
   const editions={ID:['id','ID:id'],US:['en-US','US:en'],GB:['en-GB','GB:en'],AU:['en-AU','AU:en'],SG:['en-SG','SG:en']};
   if(!query?.trim()||!Object.hasOwn(editions,region)||!/^(?:[1-9]|[12]\d|30)$/.test(days)) throw Error('search "kata" [ID|US|GB|AU|SG] [1-30 hari]');
   const [hl,ceid]=editions[region];
@@ -50,6 +58,13 @@ export async function search(query,region='ID',days='1'){
   return {checkedWib:wib(new Date()),url,items:items.slice(0,10),note:'Tautan agregator. Cari URL penerbit via web, cek artikel asli. Urutan berdasarkan waktu.'};
 }
 export async function web(query){
+  if(enabled()){
+    try{return await searx(query)}
+    catch(error){return {...await duck(query),fallback:'DuckDuckGo',searxError:error.message}}
+  }
+  return duck(query);
+}
+async function duck(query){
   if(!query?.trim()) throw Error('Isi kata pencarian');
   const url='https://html.duckduckgo.com/html/?'+new URLSearchParams({q:query});
   const res=await fetch(url,{signal:AbortSignal.timeout(20000)});

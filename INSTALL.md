@@ -8,6 +8,8 @@ Set-Location news_agent
 .\setup.ps1 -Name "Nama media" -Title "Judul layar"
 ```
 
+Opsional: bila menjalankan SearXNG lokal (dengan format `json` aktif), teruskan `-SearxngUrl "http://127.0.0.1:8080"` saat setup atau jalankan `node video/news_agent.mjs searxng 'http://127.0.0.1:8080'` kapan saja (`searxng off` untuk menonaktifkan).
+
 Tanpa parameter, installer meminta nama bila konfigurasi belum ada. Installer memakai npm ci, skill Remotion dari revisi skills-lock.json dan yt-dlp yang diperiksa SHA256. Remotion mengunduh browser saat pertama kali dipakai.
 
 Buka direktori ini sebagai workspace Hermes, lalu ketik `/news_agent setup`. Lengkapi bio, foto profil, dan sampul. `node video/news_agent.mjs setup` menunjukkan lokasi proyek dan kebutuhan yang belum lengkap. Lihat [perintah](TOOLS.md).

@@ -10,9 +10,9 @@ Ketik satu perintah di chat Hermes dari folder proyek. /news_agent juga bisa dig
 | /news-agent discover | Cari hingga 10 kandidat berita |
 | /news-agent trending | Lihat tren Indonesia dan dunia |
 | /news-agent search banjir Jakarta | Riset topik tanpa memproduksi video |
-| /news-agent run | Cari pilihan berita bila belum ada topik |
-| /news-agent run banjir Jakarta | Mulai produksi topik yang disebut |
-| /news-agent Banjir Jakarta Hari Ini | Langsung gunakan judul sebagai topik produksi |
+| /news-agent run | Cari daftar pilihan berita (shortlist) dulu bila belum ada topik |
+| /news-agent run banjir Jakarta | Mulai produksi topik yang disebut dan cari perkembangan terbarunya |
+| /news-agent Banjir Jakarta Hari Ini | Langsung gunakan judul sebagai topik produksi dan cek update terbaru |
 | /news-agent run https://... | Mulai dari tautan artikel asli |
 | /news-agent build 3 | Produksi nomor 3 dari daftar yang sudah ditampilkan |
 | /news-agent status | Lihat edisi dan tahap terakhir |

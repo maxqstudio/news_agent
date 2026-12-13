@@ -1,7 +1,8 @@
 import {join} from 'node:path';
 import {existsSync,mkdirSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
-import {scan,history,web,trends,search,readPage} from './research.mjs';
+import {scan,history,web,trends,search,readPage,googleNews} from './research.mjs';
+import {enabled,searx} from './searxng.mjs';
 import {cache,save,read,preferences} from './workspace.mjs';
 import {findVideos} from './media.mjs';
 import {wib} from './run-slot.mjs';
@@ -68,7 +69,8 @@ export async function discover(root,q=''){
   const topic=q||(prefs.category==='Umum'?'':prefs.category);
   const results=await collect([
     ...['ID','US'].flatMap(country=>[
-      ['Google News '+country,()=>search(topic||(country==='ID'?'Indonesia':'world'),country)],
+      ['Google News '+country,()=>googleNews(topic||(country==='ID'?'Indonesia':'world'),country)],
+      ...(enabled()?[['SearXNG '+country,()=>searx(topic||(country==='ID'?'Indonesia':'world'),'news',country==='ID'?'id':'en')]]:[]),
       ['Trends '+country,()=>trends(country)]
     ]),['RSS',()=>scan(root)]
   ]);
@@ -78,8 +80,8 @@ export async function discover(root,q=''){
   const items=[...(rss?.candidates??[])],signals=[],feeds=[...(rss?.feeds??[])];
   for(const {name,data,error} of results.slice(0,-1)){
     if(error) continue;
-    feeds.push({name,url:data.url,status:'berhasil'});
-    if(name.startsWith('Google')) items.push(...data.items.map(i=>({...i,url:i.link})));
+    if(data.url) feeds.push({name,url:data.url,status:'berhasil'});
+    if(name.startsWith('Google')||data.provider==='SearXNG') items.push(...data.items.map(i=>({...i,url:i.link})));
     else for(const {topic,order,approxTraffic} of data.items) signals.push({topic,order,approxTraffic,url:data.url,checkedWib:data.checkedWib});
   }
   const failures=[...results.filter(s=>s.error).map(({name,error})=>({name,error})),...feeds.filter(f=>f.status==='gagal')];
@@ -88,7 +90,7 @@ export async function discover(root,q=''){
   const token=randomUUID();
   const result={token,checkedWib:wib(new Date(now)),since,failures,coverage:failures.length?'partial':'complete',candidates,
     note:'Skor awal. Domain dan kata kunci hanya proksi. Periksa independensi, dampak, trafik dan visual. Buka URL penerbit sebelum produksi.'};
-  if(!results.slice(0,-1).some(s=>s.data&&s.name.startsWith('Google'))&&!rss?.feeds.some(f=>f.status==='berhasil')) throw Error('Pencarian gagal '+JSON.stringify(failures));
+  if(!results.slice(0,-1).some(s=>s.data&&!s.name.startsWith('Trends'))&&!rss?.feeds.some(f=>f.status==='berhasil')) throw Error('Pencarian gagal '+JSON.stringify(failures));
   mkdirSync(cache,{recursive:true});
   save(join(cache,'news-'+token+'.json'),{...result,feeds});
   save(pointer,{token});
@@ -109,6 +111,7 @@ export async function verify(urls){
 export async function footage(q,url){
   if(!q) throw Error('Kata pencarian wajib');
   return collect([['web',async()=> (await web(q+' video')).items.slice(0,5)],
+    ...(enabled()?[['SearXNG videos',async()=> (await searx(q,'videos')).items.slice(0,5)]]:[]),
     ['Google News',async()=> (await search(q+' video','ID','7')).items.slice(0,5)],
     ['YouTube',()=>findVideos(q).slice(0,5)],
     ...(url?[['article',async()=> (await readPage(url)).media.slice(0,8)]]:[])]);

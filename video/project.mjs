@@ -36,7 +36,7 @@ export function project() {
   if (![name,title,hashtags].every(v=>typeof v==='string' && !/[\r\n]/.test(v)) || !name.trim() || !title.trim()) throw Error('Periksa project/project.json');
   const dir = legacyRoot === true ? base : folder;
   const branding=join(dir,'branding');
-  const result={name,title,hashtags,bio,config,branding,output:join(dir,'output'),missing:[]};
+  const result={name,title,hashtags,bio,config,branding,work:join(folder,'work'),output:join(dir,'output'),missing:[]};
   if(!bio.trim()) result.missing.push('bio');
   for(const [key,file] of Object.entries({profile,cover})){
     const path=file && join(branding,file);

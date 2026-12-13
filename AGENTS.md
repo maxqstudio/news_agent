@@ -13,11 +13,11 @@ Buat rangkuman video berita Indonesia dan mancanegara dengan Remotion, footage a
 
 ## Workflow v1.1
 
-Judul yang diberikan langsung saat meminta produksi atau sebagai jawaban atas pilihan topik sudah cukup untuk memulai `run`. Pertahankan judul yang diminta pada adegan pembuka bila terverifikasi. Jika fakta tidak mendukung judul, laporkan dan tawarkan koreksi sebelum melanjutkan. Contoh, pertanyaan penggunaan, dan permintaan pencarian saja tidak memulai produksi.
+Judul yang diberikan langsung saat meminta produksi atau sebagai jawaban atas pilihan topik sudah cukup untuk memulai `run`, lalu agent mencari perkembangan terbaru untuk judul tersebut. Pertahankan judul yang diminta pada adegan pembuka bila terverifikasi. Jika fakta tidak mendukung judul, laporkan dan tawarkan koreksi sebelum melanjutkan. Jika pengguna meminta `run` atau produksi tanpa menyebut topik, cari daftar topik terlebih dahulu (`discover` / `run` tanpa argumen) dan tunggu pilihan pengguna sebelum membuat edisi. Contoh, pertanyaan penggunaan, dan permintaan pencarian saja tidak memulai produksi.
 
 - Pada onboarding jalankan `setup` untuk melihat preferensi dan sumber. Tawarkan pilihan audiens, kategori, wilayah, gaya narasi, suara, durasi, platform, tampilan visual dan subtitle. Gunakan `pref` untuk menyimpan pilihan. Gunakan preferensi sebagai arahan editorial, tetap cek Indonesia dan mancanegara. Gunakan `source` untuk RSS tambahan pilihan pengguna.
-- Untuk riset umum panggil `discover` sekali. Gunakan `rank TOKEN` untuk rincian skor, `verify` untuk membandingkan artikel asli, `dedup` untuk cek riwayat dan `find-footage` untuk kandidat visual. Periksa kegagalan per sumber. Domain berbeda belum membuktikan laporan independen. Sampaikan daftar bernomor dan simpan token bersama pemetaan nomor ke judul. Jangan menyebut skor sebagai trafik.
-- Permintaan produksi dengan topik atau tautan jelas langsung memanggil `run "topik atau URL"` sebagai langkah pertama. Untuk nomor shortlist cocokkan judul lalu panggil `run --pick NOMOR TOKEN`. Gunakan ID hasilnya sampai selesai. Jika sudah ada ID untuk permintaan yang sama gunakan `resume ID`. Jangan membuat edisi kedua. Jika permintaan hanya pencarian, jangan memulai produksi.
+- Untuk riset umum panggil `discover` sekali (atau `run` tanpa topik). Jika SearXNG lokal diaktifkan lewat `searxng`, hasil berita dan web ikut memanfaatkan SearXNG dengan fallback otomatis ke Google News/DuckDuckGo. Gunakan `rank TOKEN` untuk rincian skor, `verify` untuk membandingkan artikel asli, `dedup` untuk cek riwayat dan `find-footage` untuk kandidat visual. Periksa kegagalan per sumber. Domain berbeda belum membuktikan laporan independen. Sampaikan daftar bernomor dan simpan token bersama pemetaan nomor ke judul. Jangan menyebut skor sebagai trafik.
+- Permintaan produksi dengan topik atau tautan jelas langsung memanggil `run "topik atau URL"` sebagai langkah pertama, lalu memeriksa perkembangan terbaru untuk topik tersebut. Untuk permintaan `run` tanpa topik, cari shortlist terlebih dahulu dan tunggu pilihan pengguna. Untuk nomor shortlist cocokkan judul lalu panggil `run --pick NOMOR TOKEN`. Gunakan ID hasilnya sampai selesai. Jika sudah ada ID untuk permintaan yang sama gunakan `resume ID`. Jangan membuat edisi kedua. Jika permintaan hanya pencarian, jangan memulai produksi.
 - Ikuti next dari orchestrator secara otomatis. Kerjakan verifikasi, footage dan naskah, lalu `resume ID`. Setelah melihat preview dan memastikan tampilan sesuai, panggil `resume ID checked NOMOR_THUMBNAIL`. Orchestrator membuat thumbnail, menjalankan render dan QA. Agent meninjau hasil sebelum approve. Untuk koreksi gunakan `revise ID ALASAN` dan lanjutkan pada ID yang sama.
 - Gunakan `status` atau `report ID` untuk perkembangan. Perintah pemeliharaan update dan cleanup apply hanya untuk permintaan pemeliharaan.
 
@@ -29,12 +29,12 @@ Dari root jalankan `node video/news_agent.mjs help`. Untuk setiap perintah gunak
 
 | Tugas | Subperintah |
 | --- | --- |
-| Identitas proyek | `init`, `project`, `brand` |
+| Identitas proyek & konfigurasi | `init`, `project`, `brand`, `searxng`, `organize` |
 | Cek dependensi, riwayat dan status | `doctor`, `history`, `report`, `show` |
-| Riset tanpa membuat edisi | `scan`, `search` (Google News), `web` (DuckDuckGo), `trends`, `top`, `article`, `search-video` |
-| Produksi setelah pemilihan | `slot`, `start`, `feed`, `story`, `draft`, `scene`, `caption` |
-| Visual | `video`, `photo`, `import`, `inspect`, `clip` |
-| Render dan periksa | `render`, `qa`, `finish` |
+| Riset tanpa membuat edisi | `discover`, `scan`, `search`, `searx`, `web`, `trends`, `top`, `article`, `search-video` |
+| Produksi setelah pemilihan | `slot`, `start`, `feed`, `story`, `draft`, `scene`, `visual`, `caption` |
+| Visual | `video`, `photo`, `import`, `inspect`, `clip`, `style` |
+| Render dan periksa | `validate`, `preview`, `thumbnail`, `render`, `qa`, `approve`, `revise`, `finish` |
 
 ## Skill proyek
 
@@ -66,17 +66,14 @@ Skill Remotion berasal dari [repositori resmi Remotion](https://github.com/remot
 
 ## Berkas hasil per edisi
 
-Simpan di `output/YYYY-MM-DD/HHMM/` menggunakan slot WIB: `HH00` sebagai default, atau `HH30` jika slot `HH00` pada jam itu sudah terisi.
+Bahan kerja produksi disimpan di `project/work/YYYY-MM-DD/HHMM/` (menggunakan slot WIB `HH00` sebagai default, atau `HH30` jika `HH00` sudah terisi): `edition.json`, `assets/`, `script.md`, `vo.wav`, `captions.srt`, `sources.md`, `status.json`, `qa.json`, `thumbnail.png`, dan `samples/`.
+
+Setelah lolos `approve`, hanya berkas siap unggah yang disalin ke folder unggahan `output/YYYY-MM-DD/HHMM/`:
 
 - `news.mp4` — video rangkuman dengan VO dan subtitle.
 - `description.txt` — caption Facebook siap salin dengan ringkasan singkat, URL sumber artikel, dan kredit visual.
-- `script.md` — naskah yang dibacakan, dengan rujukan artikel per segmen.
-- `vo.wav` — audio narasi.
-- `captions.srt` — subtitle bertimestamp dari VO akhir.
-- `sources.md` — daftar berita tersedia, berita yang masuk video, tautan artikel, waktu terbit atau pembaruan, dan kredit footage beserta timecode yang dipakai.
-- `status.json` — waktu pemeriksaan, status edisi, sumber yang berhasil atau gagal, dan perkembangan yang dipakai untuk deduplikasi antarsiklus.
 
-Pada siklus tanpa video, simpan `sources.md` dan `status.json` bersama bahan yang sempat dibuat. Saat menyerahkan edisi, sertakan jalur video, `description.txt`, dan daftar sumber.
+Pada siklus tanpa video, simpan `sources.md` dan `status.json` di folder kerja `project/work/YYYY-MM-DD/HHMM/`. Gunakan `organize [apply]` bila perlu merapikan folder edisi lama. Saat menyerahkan edisi, sertakan jalur `news.mp4`, `description.txt`, dan jalur `sources.md` dari folder kerja.
 
 ## Tautan di deskripsi dan caption
 
@@ -88,8 +85,9 @@ Routine Hermes untuk proyek aktif memakai direktori kerja proyek ini. Jalankan p
 
 1. Untuk riset umum setelah branding lengkap jalankan `node video/news_agent.mjs discover` (termasuk scan RSS, gunakan `scan` terpisah untuk detail) untuk mendapat kandidat bertimestamp dan status akses feed Indonesia serta mancanegara, termasuk [ANTARA Dunia](https://www.antaranews.com/rss/dunia.xml) dan [CNN Indonesia Internasional](https://www.cnnindonesia.com/internasional/rss). Buka artikel asli dan verifikasi klaim serta footage sesuai skill riset. Untuk berita mancanegara, cek juga sumber primer setempat atau laporan independen bila tersedia. Pertahankan nama, lokasi, angka, zona waktu asal, dan atribusi saat menulis naskah bahasa Indonesia. Bandingkan `stories` dengan `status.json` edisi sebelumnya. Jika situs pencarian gagal, lanjutkan dengan feed dan artikel sumber yang masih dapat dibuka.
 2. Gunakan ID dari `run` atau `run --pick` yang sudah dijalankan di awal. Gunakan ID hasil perintah, lalu `feed`, `story`, `scene` dan `caption` untuk menghasilkan `edition.json` otomatis di slot yang tersedia, dengan properti `edition` (tanggal WIB saja, tanpa jam run; slot `HH00` atau fallback `HH30` dicatat pada nama folder), `description` (ringkasan pendek untuk caption tanpa jam run), `scenes`, `stories`, dan `feeds`.
-   - Adegan berisi `title`, `label`, `narration`, `sourceName`, dan `sourceUrl`. Letakkan file visual dalam `assets/` di folder edisi. Isi `asset` (jalur relatif dengan `/`), `kind` (`video` atau `image`), `credit`, dan `footageUrl` (URL halaman video atau foto). Untuk klip video, `inSeconds` adalah offset di file lokal dan `sourceStart` adalah timecode asli pada awal adegan. Pastikan potongan cukup panjang untuk VO, atau bagi narasi menjadi beberapa adegan.
-   - Jangan bacakan disclaimer visual tentang footage arsip, ilustrasi, atau foto/klip dari waktu berbeda di VO. Tampilkan klarifikasinya sebagai teks layar pada label/kredit adegan, sertakan tanggal atau konteks yang jelas, dan beri cukup waktu untuk dibaca. VO tetap fokus pada fakta liputan.
+   - Adegan berisi `title`, `label`, `narration`, `sourceName`, dan `sourceUrl`. Letakkan file visual dalam `assets/` di folder kerja edisi. Isi `asset` (jalur relatif dengan `/`), `kind` (`video` atau `image`), `credit`, dan `footageUrl` (URL halaman video atau foto). Untuk klip video, `inSeconds` adalah offset di file lokal dan `sourceStart` adalah timecode asli pada awal adegan. Pastikan potongan cukup panjang untuk VO, atau bagi narasi menjadi beberapa adegan.
+   - **Hierarki teks visual:** `label` di header atas judul hanya untuk kategori singkat (maksimal 35 karakter, misalnya `Nasional`, `Internasional`, `Ekonomi`). Jangan menaruh disclaimer atau catatan visual panjang di header/`label`. Untuk catatan visual, arsip, ilustrasi, atau konteks foto/klip (maksimal 150 karakter) dan kredit singkat (maksimal 85 karakter), gunakan perintah `visual ID nomor 'kategori' 'catatan visual' 'kredit singkat'`. Komposisi menampilkan catatan visual sebagai note kecil tepat di bawah video/foto, terpisah dari judul dan footer kredit.
+   - Jangan bacakan disclaimer visual tentang footage arsip, ilustrasi, atau foto/klip dari waktu berbeda di VO. Tampilkan klarifikasinya di `visualNote` (lewat `visual`) dengan tanggal atau konteks yang jelas. VO tetap fokus pada fakta liputan.
    - Berita berisi `key` per peristiwa, `title`, `url`, `published`, `status`, dan `development` berisi fakta baru jika ada. Feed yang dicek berisi `name`, `url`, dan `status`.
 3. Jalankan `node video/news_agent.mjs resume YYYY-MM-DD/HHMM`, periksa preview lalu lanjutkan dengan checked sesuai petunjuk di atas. Runner membuat satu VO bahasa Indonesia melalui Edge TTS, subtitle dari waktu VO, daftar sumber, `description.txt`, dan satu video. Jika satu tahap gagal, baca `status.json` dan pesan proses. Runner menyimpan VO yang selesai agar retry dapat dilanjutkan.
 4. Status `review` menunggu pemeriksaan editorial oleh agent. Periksa still tiap adegan, audio, sinkron subtitle, kredit, fakta dan identitas. Bila lulus, jalankan `approve ID "catatan pemeriksaan"` untuk mencatat sukses. Bila belum dapat menilai suara atau gambar, laporkan keterbatasan dan pertahankan review. Syarat penyerahan meliputi status `success`, hasil `qa` dengan `technical: passed`, pemeriksaan manual, MP4, dan `description.txt` yang lengkap. Periksa setidaknya satu gambar dari setiap adegan untuk memastikan foto dan potongan klip sesuai konteks. Biarkan edisi sukses sebelumnya sebagai catatan publikasi lokal untuk deduplikasi. Jika tidak ada materi yang layak saat ini, simpan `sources.md` dan `status.json` dengan status `no_update` atau `partial` sesuai hasil riset.

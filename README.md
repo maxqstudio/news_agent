@@ -59,7 +59,9 @@ Pakai satu clone per proyek. Git hanya menyimpan tools, skill dan panduan. Untuk
 | --- | --- |
 | `project/project.json` | Nama, judul layar, bio, tagar dan referensi gambar |
 | `project/branding/` | Profil dan sampul halaman |
-| `project/output/YYYY-MM-DD/HHMM/` | Berkas edisi dan riwayat lokal |
+| `project/searxng.json` | URL SearXNG lokal opsional (nonaktif secara default) |
+| `project/work/YYYY-MM-DD/HHMM/` | Bahan kerja edisi, naskah, VO, subtitle, sumber, dan QA |
+| `project/output/YYYY-MM-DD/HHMM/` | File siap unggah (`news.mp4` dan `description.txt`) |
 | `.agents/skills/` | Skill proyek dan referensi Remotion |
 | `video/` | CLI dan komposisi video |
 

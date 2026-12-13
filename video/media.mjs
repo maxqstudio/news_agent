@@ -51,7 +51,9 @@ export function inspect(dir,asset,...times){
   const info=probe(file);
   const duration=Number(info.format.duration);
   const points=times.length?times.map(Number):duration?[.1,.5,.9].map(x=>x*duration):[];
-  return {file,...info,frames:points.map(t=>frame(file,t,join(dir,randomUUID()+'.jpg')))};
+  const samples=join(dir,'samples');
+  mkdirSync(samples,{recursive:true});
+  return {file,...info,frames:points.map(t=>frame(file,t,join(samples,randomUUID()+'.jpg')))};
 }
 export function qa(dir){
   const files=['news.mp4','description.txt','script.md','vo.wav','captions.srt','sources.md','status.json','props.json','edition.json'];

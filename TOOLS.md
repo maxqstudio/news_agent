@@ -17,6 +17,10 @@ project
 pref
 pref voice Ardi
 source 'RSS tambahan' 'https://www.antaranews.com/rss/dunia.xml'
+searxng 'http://127.0.0.1:8080'
+searxng off
+organize
+organize apply
 doctor
 help
 ```
@@ -27,14 +31,15 @@ Gunakan init sekali bila installer belum membuat proyek. setup menampilkan penga
 
 | Perintah | Hasil |
 | --- | --- |
-| `discover [kata]` | Gabungan RSS, Google News dan tren ID/US, maksimal 10 kandidat, token dan sumber gagal |
+| `discover [kata]` | Gabungan RSS, Google News, SearXNG (bila aktif), dan tren ID/US, maksimal 10 kandidat, token dan sumber gagal |
 | `rank [token]` | Rincian skor dan tautan pembanding dalam snapshot |
 | `dedup 'judul'` | Kandidat duplikat dari edisi sukses |
 | `verify URL URL [URL ...]` | Perbandingan 2–5 halaman, tanggal, kutipan kerja dan angka |
-| `find-footage 'topik' [URL]` | Kandidat web, YouTube, Google News dan halaman asli |
+| `find-footage 'topik' [URL]` | Kandidat web, SearXNG videos (bila aktif), YouTube, Google News dan halaman asli |
 | `trending ID`, `trends US` | Tren pencarian regional |
-| `scan [kata]`, `search 'topik' ID 1` | RSS atau Google News satu hari |
-| `web 'kata'`, `article URL`, `top URL 'selector'` | Pencarian, artikel, urutan daftar HTML |
+| `scan [kata]`, `search 'topik' ID 1` | RSS atau berita satu hari (SearXNG bila aktif, fallback Google News) |
+| `searx 'kata' [general|news|videos|images]` | Pencarian langsung lewat SearXNG lokal opsional |
+| `web 'kata'`, `article URL`, `top URL 'selector'` | Pencarian web (SearXNG bila aktif, fallback DuckDuckGo), artikel, urutan daftar HTML |
 | `search-video 'kata'`, `history [kata]` | Video atau riwayat edisi |
 
 ## Produksi
@@ -66,7 +71,8 @@ photo ID URL
 import ID file
 inspect ID assets/file.mp4 1 3
 clip ID assets/file.mp4 5 12
-scene ID 1 judul label narasi penerbit URLartikel assets/file.mp4 kredit URLvisual 0 5
+scene ID 1 judul kategori narasi penerbit URLartikel assets/file.mp4 kredit URLvisual 0 5
+visual ID 1 'Kategori' 'Catatan visual atau konteks arsip ≤150 karakter' 'Kredit singkat ≤85 karakter'
 style ID 1 contain normal
 caption ID 'Ringkasan'
 validate ID
@@ -77,7 +83,7 @@ qa ID
 approve ID 'Hasil pemeriksaan manual'
 ```
 
-Pilih build **atau** start. Build hanya membuka edisi dari snapshot. Agent melanjutkan verifikasi, naskah, scene dan render. Perbarui key candidate-N dengan URL penerbit. Gunakan URL identik di story dan scene. Dua angka terakhir scene adalah offset lokal dan timecode asli dalam detik. Untuk foto boleh dihilangkan. Ulang nomor adegan untuk mengganti isinya.
+Pilih build **atau** start. Build hanya membuka edisi dari snapshot. Agent melanjutkan verifikasi, naskah, scene dan render. Perbarui key candidate-N dengan URL penerbit. Gunakan URL identik di story dan scene. Dua angka terakhir scene adalah offset lokal dan timecode asli dalam detik. Untuk foto boleh dihilangkan. Ulang nomor adegan untuk mengganti isinya. Isi `kategori` (`label`) maksimal 35 karakter dan gunakan `visual` untuk menaruh catatan/disclaimer visual kecil di bawah video/foto, bukan di header. Bahan kerja disimpan di `project/work/YYYY-MM-DD/HHMM/`, dan saat `approve` hanya `news.mp4` serta `description.txt` yang disalin ke `output/YYYY-MM-DD/HHMM/`.
 
 ## Pemulihan dan pemeliharaan
 
@@ -85,5 +91,7 @@ Pilih build **atau** start. Build hanya membuka edisi dari snapshot. Agent melan
 - `retry ID` mengulang QA jika MP4 sudah ada, atau melanjutkan render dengan cache VO.
 - `revise ID 'alasan'` menyimpan render belum disetujui dalam review-UUID sebelum revisi. Gunakan style atau scene lalu retry.
 - `draft ID 'naskah'` lalu `finish ID partial 'alasan'`. Status lain adalah failed dan no_update.
+- `organize` memeriksa folder edisi lama yang masih mencampur bahan kerja di `output/`; `organize apply` memindahkan bahan kerja ke `project/work/` dan menyisakan `news.mp4` + `description.txt` di folder unggahan.
+- `searxng` menampilkan status SearXNG lokal opsional. `searxng 'http://127.0.0.1:8080'` mengaktifkannya (aktifkan format `json` di konfigurasi SearXNG; HTTP hanya untuk localhost/loopback, HTTPS untuk host luar). `searxng off` menonaktifkannya kembali.
 - `cleanup 7` menghitung snapshot lama. `cleanup 7 apply` menghapus hanya snapshot yang berumur lebih dari tujuh hari. Simpan token yang masih diperlukan sebelum pembersihan.
 - `update` memperbarui checkout main yang bersih. Lihat [instalasi](INSTALL.md).
