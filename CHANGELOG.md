@@ -1,5 +1,12 @@
 # Perubahan
 
+## 1.2.0
+
+- Tema layout per proyek lewat `theme`: template klasik, sorot dan kartu; format 9:16, 4:5, 1:1 dan 16:9; warna, font Google atau file, serta posisi logo (`brand logo`). `theme preview` membuat contoh frame dengan peringatan kontras. Proyek lama tetap klasik 9:16 sampai tema dipilih, dan agent menanyakan template atau bebas saat run berikutnya.
+- Kamus pelafalan TTS lewat `lexicon`. Ejaan lisan hanya untuk VO, subtitle tetap memakai ejaan asli.
+- Claim ledger lewat `claim`. Validate menolak angka dan kutipan narasi yang belum punya klaim dan URL bukti, termasuk pada edisi yang sedang berjalan. Ledger ditulis ke `sources.md`.
+- Jalur FFmpeg/FFprobe mengikuti sistem operasi sehingga CLI dan tes bisa jalan di luar Windows.
+
 ## 1.1.0
 
 - Alias Hermes /news-agent dengan bantuan singkat dan referensi tools.

@@ -1,4 +1,4 @@
-# news_agent 1.1
+# news_agent 1.2
 
 Perangkat produksi berita Indonesia dan mancanegara untuk Hermes. Agent memakai perintah siap panggil untuk riset, pengelolaan footage, VO bahasa Indonesia, subtitle, render Remotion dan pemeriksaan hasil.
 
@@ -59,6 +59,7 @@ Pakai satu clone per proyek. Git hanya menyimpan tools, skill dan panduan. Untuk
 | --- | --- |
 | `project/project.json` | Nama, judul layar, bio, tagar dan referensi gambar |
 | `project/branding/` | Profil dan sampul halaman |
+| `project/lexicon.json` | Kamus pelafalan VO proyek (opsional) |
 | `project/searxng.json` | URL SearXNG lokal opsional (nonaktif secara default) |
 | `project/work/YYYY-MM-DD/HHMM/` | Bahan kerja edisi, naskah, VO, subtitle, sumber, dan QA |
 | `project/output/YYYY-MM-DD/HHMM/` | File siap unggah (`news.mp4` dan `description.txt`) |

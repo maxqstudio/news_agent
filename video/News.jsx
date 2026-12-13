@@ -1,64 +1,248 @@
 import React from 'react';
-import {AbsoluteFill, Composition, Img, Sequence, Series, registerRoot, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Composition, Img, Sequence, Series, continueRender, delayRender, registerRoot, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Audio, Video} from '@remotion/media';
+import * as Inter from '@remotion/google-fonts/Inter';
+import * as Montserrat from '@remotion/google-fonts/Montserrat';
+import * as Poppins from '@remotion/google-fonts/Poppins';
+import * as Oswald from '@remotion/google-fonts/Oswald';
+import * as BebasNeue from '@remotion/google-fonts/BebasNeue';
+import * as PlusJakartaSans from '@remotion/google-fonts/PlusJakartaSans';
+import * as Roboto from '@remotion/google-fonts/Roboto';
+import * as Lato from '@remotion/google-fonts/Lato';
+import * as Anton from '@remotion/google-fonts/Anton';
+import * as OpenSans from '@remotion/google-fonts/OpenSans';
+import {resolveTheme} from './theme.mjs';
 
 const fps = 30;
-const palette = {background: '#101820', accent: '#f6c15d', text: '#f4f3ed'};
+const google = {Inter, Montserrat, Poppins, Oswald, 'Bebas Neue': BebasNeue, 'Plus Jakarta Sans': PlusJakartaSans, Roboto, Lato, Anton, 'Open Sans': OpenSans};
+const families = new Map();
 
-function Caption({captions,subtitle}) {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const milliseconds = frame * 1000 / fps;
-  const caption = captions.find(({start, end}) => start <= milliseconds && milliseconds < end);
-  return caption ? (
-    <div style={{maxWidth: 928, color: palette.text, fontSize: subtitle==='large'?56:48, lineHeight: 1.22,
-      fontWeight: 700, textAlign: 'center', overflowWrap:'anywhere'}}>
-      {caption.text}
-    </div>
-  ) : null;
+// Muat font sekali per proses render. Font Google diunduh saat render, font
+// berkas diambil dari folder brand/ yang disalin ke folder edisi.
+function family(name) {
+  if (!name || name === 'Arial') return 'Arial, Helvetica, sans-serif';
+  if (!families.has(name)) {
+    let css = 'Arial';
+    if (name.startsWith('file:')) {
+      css = 'BrandFont' + families.size;
+      const handle = delayRender('Font ' + name);
+      new FontFace(css, `url(${staticFile('brand/' + name.slice(5))})`).load()
+        .then(face => {document.fonts.add(face); continueRender(handle);})
+        .catch(() => continueRender(handle));
+    } else if (google[name]) {
+      const font = google[name];
+      const available = Object.keys(font.getInfo().fonts.normal ?? {});
+      const weights = ['400', '600', '700', '800'].filter(w => available.includes(w));
+      css = font.loadFont('normal', {weights: weights.length ? weights : available.slice(0, 1), subsets: ['latin']}).fontFamily;
+    }
+    families.set(name, `"${css}", Arial, Helvetica, sans-serif`);
+  }
+  return families.get(name);
 }
 
-function Scene({scene, edition, title}) {
-  const {fps} = useVideoConfig();
+function rgba(hex, alpha) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function onColor(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#111111' : '#ffffff';
+}
+
+function useLook(theme) {
+  const {width, height} = useVideoConfig();
+  const s = Math.min(width, height) / 1080;
+  return {s, landscape: width > height, square: height / width < 1.4, tall: height / width > 1.7, heading: family(theme.fonts.heading), body: family(theme.fonts.body), c: theme.colors};
+}
+
+function Caption({captions, subtitle, size, color, boxed}) {
+  const frame = useCurrentFrame();
+  const milliseconds = frame * 1000 / fps;
+  const caption = captions?.find(({start, end}) => start <= milliseconds && milliseconds < end);
+  if (!caption) return null;
+  const text = (
+    <span style={{color, fontSize: size * (subtitle === 'large' ? 56 : 48) / 48, lineHeight: 1.22, fontWeight: 700,
+      ...(boxed ? {background: boxed, padding: `${size * 0.15}px ${size * 0.35}px`, borderRadius: size * 0.2, WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone'} : {})}}>
+      {caption.text}
+    </span>
+  );
+  return <div style={{maxWidth: '100%', textAlign: 'center', overflowWrap: 'anywhere'}}>{text}</div>;
+}
+
+function Media({scene, radius = 0}) {
+  const style = {width: '100%', height: '100%', objectFit: scene.fit || 'cover', borderRadius: radius};
+  return scene.kind === 'video'
+    ? <Video src={staticFile(scene.asset)} trimBefore={Math.round((scene.inSeconds ?? 0) * fps)} muted objectFit={style.objectFit} style={style} />
+    : <Img src={staticFile(scene.asset)} style={style} />;
+}
+
+function Logo({logo, size, radius}) {
+  return logo ? <Img src={staticFile(logo)} style={{width: size, height: size, objectFit: 'cover', borderRadius: radius, flexShrink: 0}} /> : null;
+}
+
+function Header({theme, brand, title, edition, look, shadow, divider = true}) {
+  const {s, c, heading, body} = look;
+  const logo = theme.logo !== 'tidak' && brand?.logo;
+  const mark = <Logo logo={logo} size={64 * s} radius={14 * s} />;
+  return (
+    <div style={{display: 'flex', alignItems: 'center', gap: 20 * s, paddingBottom: 24 * s,
+      borderBottom: divider ? `${2 * s}px solid ${c.line}` : 'none', textShadow: shadow}}>
+      {theme.logo === 'kiri-atas' && mark}
+      <span style={{flex: 1, fontFamily: heading, fontWeight: 800, fontSize: 28 * s, letterSpacing: 1.1 * s, color: c.accent,
+        textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{title}</span>
+      <span style={{fontFamily: body, fontSize: 25 * s, color: c.muted, whiteSpace: 'nowrap'}}>{edition}</span>
+      {theme.logo === 'kanan-atas' && mark}
+    </div>
+  );
+}
+
+function Headline({scene, look, size = 1, pill}) {
+  const {s, c, heading} = look;
   const raw = scene.label?.trim() || '';
   const visual = raw.length > 35 || /arsip|ilustrasi|dokumentasi|rekaman|bukan|konteks|footage|foto|video|visual|cuplikan|disclaimer|simulasi|reka ulang/i.test(raw);
   const label = visual ? '' : raw;
-  const note = scene.visualNote || (visual ? raw : '');
-  const credit = scene.visualCredit || scene.credit;
-  const mediaStyle = {width:'100%',height:'100%',objectFit:scene.fit || 'cover'};
+  const length = scene.title.length;
+  const fontSize = (length > 95 ? 49 : length > 65 ? 60 : 74) * s * size;
   return (
-    <AbsoluteFill style={{background:'#0b151e',color:palette.text,fontFamily:'Arial, sans-serif'}}>
-      <div style={{position:'absolute',top:74,left:64,right:64,paddingBottom:26,borderBottom:'2px solid #36505f',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-        <span style={{fontWeight:800,fontSize:28,letterSpacing:1.1,color:palette.accent,textTransform:'uppercase',maxWidth:650}}>{title}</span>
-        <span style={{fontSize:25,color:'#ccd8df'}}>{edition}</span>
+    <div>
+      {label && <div style={{display: 'inline-block', fontFamily: heading, fontSize: 27 * s, fontWeight: 700, textTransform: 'uppercase',
+        letterSpacing: 2.4 * s, marginBottom: 18 * s, ...(pill ? {background: c.accent, color: onColor(c.accent), padding: `${6 * s}px ${16 * s}px`, borderRadius: 8 * s} : {color: c.accent})}}>{label}</div>}
+      <div style={{fontFamily: heading, fontSize, fontWeight: 800, lineHeight: 1.08, letterSpacing: -1.2 * s * size, color: c.text, overflowWrap: 'anywhere'}}>{scene.title}</div>
+    </div>
+  );
+}
+
+export function visualNote(scene) {
+  const raw = scene.label?.trim() || '';
+  const visual = raw.length > 35 || /arsip|ilustrasi|dokumentasi|rekaman|bukan|konteks|footage|foto|video|visual|cuplikan|disclaimer|simulasi|reka ulang/i.test(raw);
+  return scene.visualNote || (visual ? raw : '');
+}
+
+function Note({scene, look}) {
+  const note = visualNote(scene);
+  const {s, c, body} = look;
+  return note ? <div style={{fontFamily: body, borderLeft: `${4 * s}px solid ${c.accent}`, paddingLeft: 18 * s, color: c.muted,
+    fontSize: (note.length > 120 ? 23 : 26) * s, lineHeight: 1.28}}>{note}</div> : null;
+}
+
+function Footer({scene, look, divider = true}) {
+  const {s, c, body} = look;
+  return (
+    <div style={{fontFamily: body, borderTop: divider ? `${2 * s}px solid ${c.line}` : 'none', paddingTop: 20 * s, fontSize: 23 * s, lineHeight: 1.3, color: c.text}}>
+      <div style={{fontWeight: 700}}>Sumber berita · {scene.sourceName}</div>
+      <div style={{marginTop: 6 * s, color: c.muted, fontSize: 21 * s}}>Visual · {scene.visualCredit || scene.credit}</div>
+    </div>
+  );
+}
+
+function Klasik({scene, edition, title, theme, brand}) {
+  const look = useLook(theme);
+  const {s, c, body, landscape, square, tall} = look;
+  const pad = 64 * s;
+  const captionBox = <div style={{height: (square ? 150 : 204) * s, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: body}}>
+    <Caption captions={scene.captions} subtitle={scene.subtitle} size={48 * s} color={c.text} /></div>;
+  if (landscape) {
+    return (
+      <AbsoluteFill style={{background: c.background, flexDirection: 'row'}}>
+        <div style={{width: '58%', height: '100%', background: c.panel, overflow: 'hidden'}}><Media scene={scene} /></div>
+        <div style={{flex: 1, display: 'flex', flexDirection: 'column', padding: `${56 * s}px ${52 * s}px ${44 * s}px`, gap: 24 * s}}>
+          <Header {...{theme, brand, title, edition, look}} />
+          <div style={{flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 24 * s}}>
+            <Headline scene={scene} look={look} size={0.78} />
+            <Note scene={scene} look={look} />
+          </div>
+          {captionBox}
+          <Footer scene={scene} look={look} />
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill style={{background: c.background, display: 'flex', flexDirection: 'column', padding: `${74 * s}px ${pad}px ${(tall ? 120 : square ? 36 : 56) * s}px`}}>
+      <Header {...{theme, brand, title, edition, look}} />
+      <div style={{height: (square ? 230 : 344) * s, display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
+        <Headline scene={scene} look={look} size={square ? 0.72 : 1} />
       </div>
-      <div style={{position:'absolute',top:166,height:344,left:64,right:64,display:'flex',flexDirection:'column',justifyContent:'center'}}>
-        {label && <div style={{fontSize:27,fontWeight:700,textTransform:'uppercase',letterSpacing:2.4,color:palette.accent,marginBottom:18}}>{label}</div>}
-        <div style={{fontSize:scene.title.length>95?49:scene.title.length>65?60:74,fontWeight:800,lineHeight:1.06,letterSpacing:-1.5,overflowWrap:'anywhere'}}>{scene.title}</div>
+      <div style={{flex: 1, margin: `${(square ? 8 : 38) * s}px ${-pad}px ${24 * s}px`, background: c.panel, overflow: 'hidden'}}><Media scene={scene} /></div>
+      <Note scene={scene} look={look} />
+      {captionBox}
+      <Footer scene={scene} look={look} />
+    </AbsoluteFill>
+  );
+}
+
+function Sorot({scene, edition, title, theme, brand}) {
+  const look = useLook(theme);
+  const {s, c, body, landscape, square, tall} = look;
+  const shadow = `0 ${2 * s}px ${12 * s}px ${rgba('#000000', 0.6)}`;
+  return (
+    <AbsoluteFill style={{background: c.background}}>
+      <AbsoluteFill><Media scene={scene} /></AbsoluteFill>
+      <AbsoluteFill style={{background: `linear-gradient(180deg, ${rgba(c.background, 0.7)} 0%, ${rgba(c.background, 0)} 18%, ${rgba(c.background, 0)} ${landscape ? 30 : 38}%, ${rgba(c.background, 0.88)} ${landscape ? 62 : 66}%, ${rgba(c.background, 0.96)} 100%)`}} />
+      <div style={{position: 'absolute', top: 64 * s, left: 64 * s, right: 64 * s}}>
+        <Header {...{theme, brand, title, edition, look, shadow}} divider={false} />
       </div>
-      <div style={{position:'absolute',top:548,width:'100%',height:750,background:'#060c11',overflow:'hidden'}}>
-        {scene.kind==='video' ? <Video src={staticFile(scene.asset)} trimBefore={Math.round((scene.inSeconds??0)*fps)} muted objectFit={mediaStyle.objectFit} style={mediaStyle}/> :
-          <Img src={staticFile(scene.asset)} style={mediaStyle}/>}
-      </div>
-      {note && <div style={{position:'absolute',top:1322,left:60,right:60,borderLeft:'4px solid #b49358',paddingLeft:18,color:'#c3d0d9',fontSize:note.length>120?23:26,lineHeight:1.28}}>{note}</div>}
-      <div style={{position:'absolute',top:1450,height:204,left:62,right:62,display:'flex',justifyContent:'center',alignItems:'center'}}>
-        <Caption captions={scene.captions} subtitle={scene.subtitle} />
-      </div>
-      <div style={{position:'absolute',top:1712,left:64,right:64,borderTop:'2px solid #36505f',paddingTop:22,fontSize:23,lineHeight:1.3}}>
-        <div style={{fontWeight:700}}>Sumber berita · {scene.sourceName}</div>
-        <div style={{marginTop:7,color:'#b1c3cd',fontSize:21}}>Visual · {credit}</div>
+      <div style={{position: 'absolute', left: 64 * s, right: landscape ? '38%' : 64 * s, bottom: (tall ? 130 : 56) * s, display: 'flex', flexDirection: 'column', gap: (square ? 16 : 26) * s, textShadow: shadow}}>
+        <Headline scene={scene} look={look} size={landscape ? 0.8 : square ? 0.7 : 1} pill />
+        <Note scene={scene} look={look} />
+        <div style={{minHeight: (square ? 120 : 170) * s, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: body, textShadow: 'none'}}>
+          <Caption captions={scene.captions} subtitle={scene.subtitle} size={48 * s} color={c.text} boxed={rgba('#000000', 0.62)} />
+        </div>
+        <Footer scene={scene} look={look} divider={false} />
       </div>
     </AbsoluteFill>
   );
 }
-function News({edition, scenes, voice, title}) {
+
+function Kartu({scene, edition, title, theme, brand}) {
+  const look = useLook(theme);
+  const {s, c, body, landscape, square, tall} = look;
+  const card = <div style={{flex: 1, minHeight: 0, borderRadius: 28 * s, overflow: 'hidden', background: c.panel,
+    boxShadow: `0 ${10 * s}px ${36 * s}px ${rgba('#000000', 0.18)}`}}><Media scene={scene} /></div>;
+  const caption = <div style={{background: c.panel, borderRadius: 22 * s, minHeight: (square ? 110 : 170) * s, padding: `${14 * s}px ${24 * s}px`,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: body, border: `${2 * s}px solid ${c.line}`}}>
+    <Caption captions={scene.captions} subtitle={scene.subtitle} size={46 * s} color={c.text} /></div>;
+  if (landscape) {
+    return (
+      <AbsoluteFill style={{background: c.background, flexDirection: 'row', padding: 48 * s, gap: 48 * s}}>
+        <div style={{width: '56%', display: 'flex'}}>{card}</div>
+        <div style={{flex: 1, display: 'flex', flexDirection: 'column', gap: 22 * s}}>
+          <Header {...{theme, brand, title, edition, look}} />
+          <div style={{flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 22 * s}}>
+            <Headline scene={scene} look={look} size={0.74} />
+            <Note scene={scene} look={look} />
+          </div>
+          {caption}
+          <Footer scene={scene} look={look} />
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill style={{background: c.background, display: 'flex', flexDirection: 'column', padding: `${64 * s}px ${56 * s}px ${(tall ? 120 : square ? 36 : 52) * s}px`, gap: (square ? 16 : 28) * s}}>
+      <Header {...{theme, brand, title, edition, look}} />
+      {card}
+      <Headline scene={scene} look={look} size={square ? 0.68 : 0.92} />
+      <Note scene={scene} look={look} />
+      {caption}
+      <Footer scene={scene} look={look} />
+    </AbsoluteFill>
+  );
+}
+
+const layouts = {klasik: Klasik, sorot: Sorot, kartu: Kartu};
+
+function News({edition, scenes, voice, title, theme: raw, brand}) {
+  const theme = resolveTheme(raw);
+  const Layout = layouts[theme.template];
   return (
     <AbsoluteFill>
       {voice && <Sequence><Audio src={staticFile(voice)} /></Sequence>}
       <Series>
         {scenes.map((scene, i) => (
           <Series.Sequence key={i} name={scene.title} durationInFrames={scene.frames}>
-            <Scene scene={scene} edition={edition} title={title} />
+            <Layout scene={scene} edition={edition} title={title} theme={theme} brand={brand} />
           </Series.Sequence>
         ))}
       </Series>
@@ -68,8 +252,11 @@ function News({edition, scenes, voice, title}) {
 
 function Root() {
   return <Composition id="News" component={News} width={1080} height={1920} fps={fps}
-    defaultProps={{edition: 'WIB', scenes: [], voice: null}} durationInFrames={fps}
-    calculateMetadata={({props}) => ({durationInFrames: Math.max(1, props.scenes.reduce((sum, scene) => sum + scene.frames, 0))})} />;
+    defaultProps={{edition: 'WIB', scenes: [], voice: null, theme: {}, brand: {}}} durationInFrames={fps}
+    calculateMetadata={({props}) => {
+      const {width, height} = resolveTheme(props.theme);
+      return {width, height, durationInFrames: Math.max(1, props.scenes.reduce((sum, scene) => sum + scene.frames, 0))};
+    }} />;
 }
 
 registerRoot(Root);

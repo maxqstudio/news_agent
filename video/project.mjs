@@ -2,6 +2,8 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rename
 import {join, resolve, extname, basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {bins} from './media.mjs';
+import {resolveTheme, themeWarnings, templates, formats, fonts, colorKeys, logoPositions} from './theme.mjs';
 
 const base = resolve(import.meta.dirname, '..');
 const folder = join(base, 'project');
@@ -24,7 +26,7 @@ function settings() {
 function picture(path) {
   if(!path || !/\.(jpg|jpeg|png|webp)$/i.test(path) || !existsSync(path)) return false;
   try {
-    const probe=join(import.meta.dirname,'node_modules/@remotion/compositor-win32-x64-msvc/ffprobe.exe');
+    const probe=join(bins,process.platform==='win32'?'ffprobe.exe':'ffprobe');
     const data=execFileSync(probe,['-v','error','-select_streams','v:0','-show_entries','stream=width,height,codec_name','-of','json',resolve(path)],{encoding:'utf8',timeout:10000,windowsHide:true});
     const stream=JSON.parse(data).streams[0];
     return stream.width>0 && stream.height>0 && ['png','mjpeg','webp'].includes(stream.codec_name);
@@ -32,7 +34,7 @@ function picture(path) {
 }
 
 export function project() {
-  const {name, title, hashtags = '', legacyRoot, bio='', profile, cover} = settings();
+  const {name, title, hashtags = '', legacyRoot, bio='', profile, cover, logo, theme} = settings();
   if (![name,title,hashtags].every(v=>typeof v==='string' && !/[\r\n]/.test(v)) || !name.trim() || !title.trim()) throw Error('Periksa project/project.json');
   const dir = legacyRoot === true ? base : folder;
   const branding=join(dir,'branding');
@@ -43,13 +45,18 @@ export function project() {
     if(!picture(path)) result.missing.push(key);
     else result[key]=path;
   }
+  const logoPath=logo && join(branding,logo);
+  if(picture(logoPath)) result.logo=logoPath;
+  const look=resolveTheme(theme);
+  result.theme={...look,warnings:themeWarnings(look)};
+  if(!look.configured) result.layout='Tema layout belum dipilih. Tanyakan pengguna: pakai template (klasik, sorot, kartu) atau bebas (atur warna, font, logo dan format sendiri). Sampai dipilih, video memakai klasik 9:16.';
   return {...result,ready:result.missing.length===0};
 }
 
 export function setBrand(key,value){
-  if(!['name','title','hashtags','bio','profile','cover'].includes(key)||!value?.trim()||/[\r\n]/.test(value)) throw Error('brand name|title|hashtags|bio|profile|cover "nilai atau file"');
+  if(!['name','title','hashtags','bio','profile','cover','logo'].includes(key)||!value?.trim()||/[\r\n]/.test(value)) throw Error('brand name|title|hashtags|bio|profile|cover|logo "nilai atau file"');
   const data=settings();
-  if(['profile','cover'].includes(key)){
+  if(['profile','cover','logo'].includes(key)){
     if(!picture(value)) throw Error('Perlu gambar PNG, JPEG atau WebP yang dapat dibaca FFprobe.');
     const dest=project().branding;
     mkdirSync(dest,{recursive:true});
@@ -57,10 +64,91 @@ export function setBrand(key,value){
     copyFileSync(value,join(dest,file));
     data[key]=file;
   } else data[key]=value.trim();
+  write(data);
+  return project();
+}
+
+function write(data){
   const tmp=config+'.'+randomUUID();
   writeFileSync(tmp,JSON.stringify(data,null,2));
   renameSync(tmp,config);
-  return project();
+}
+
+const themeHelp='theme | theme template klasik|sorot|kartu | theme format 9:16|4:5|1:1|16:9 | theme color '+colorKeys.join('|')+' #RRGGBB | theme font heading|body NamaFont|fileFont | theme logo '+logoPositions.join('|')+' | theme reset | theme preview';
+
+// Tema layout disimpan di project.json. Agent hanya memilih nilai, tidak
+// menulis kode komposisi.
+export function setTheme(key,...values){
+  const data=settings();
+  if(!key){
+    const info=project();
+    return {theme:info.theme,layout:info.layout,options:{templates:Object.fromEntries(Object.entries(templates).map(([k,v])=>[k,v.description])),formats:Object.fromEntries(Object.entries(formats).map(([k,v])=>[k,v.label])),fonts,colors:colorKeys,logo:logoPositions},usage:themeHelp};
+  }
+  const theme={...(data.theme??{})};
+  const [a,b]=values;
+  if(key==='template'){
+    if(!templates[a]) throw Error('Template: '+Object.keys(templates).join(', '));
+    // Ganti template = mulai dari warna dan font bawaan template itu.
+    Object.assign(theme,{template:a,colors:{},fonts:{}});
+    delete theme.logo;
+  }else if(key==='format'){
+    if(!formats[a]) throw Error('Format: '+Object.keys(formats).join(', '));
+    theme.format=a;
+  }else if(key==='color'){
+    if(!colorKeys.includes(a)||!/^#[0-9a-f]{6}$/i.test(b??'')) throw Error('theme color '+colorKeys.join('|')+' #RRGGBB');
+    theme.colors={...theme.colors,[a]:b.toLowerCase()};
+  }else if(key==='font'){
+    if(!['heading','body'].includes(a)||!b?.trim()) throw Error('theme font heading|body '+fonts.join('|')+'|C:\\font.ttf');
+    let value=fonts.find(f=>f.toLowerCase()===b.trim().toLowerCase());
+    if(!value){
+      if(!/\.(ttf|otf|woff2?)$/i.test(b)||!existsSync(b)) throw Error('Font tersedia: '+fonts.join(', ')+'. Atau berikan file TTF, OTF, WOFF atau WOFF2.');
+      const dest=project().branding;
+      mkdirSync(dest,{recursive:true});
+      const file='font-'+a+'-'+randomUUID().slice(0,8)+extname(b).toLowerCase();
+      copyFileSync(b,join(dest,file));
+      value='file:'+file;
+    }
+    theme.fonts={...theme.fonts,[a]:value};
+  }else if(key==='logo'){
+    if(!logoPositions.includes(a)) throw Error('theme logo '+logoPositions.join('|'));
+    theme.logo=a;
+  }else if(key==='reset'){
+    for(const k of Object.keys(theme)) if(k!=='template') delete theme[k];
+    theme.template??='klasik';
+  }else throw Error(themeHelp);
+  theme.template??='klasik';
+  data.theme=theme;
+  write(data);
+  const info=project();
+  if(info.theme.logo!=='tidak'&&!info.logo&&!info.profile) info.theme.warnings.push('Logo belum ada. Gunakan brand logo atau brand profile.');
+  return {theme:info.theme,next:'theme preview untuk melihat contoh frame'};
+}
+
+// Tema yang disalin ke edisi saat dibuat (agar edisi berjalan tidak berubah).
+export function themeSettings(){
+  return settings().theme;
+}
+
+// Salin logo dan font berkas ke folder publik render (folder edisi).
+export function stageBrand(dir,theme){
+  const info=project();
+  const look=resolveTheme(theme);
+  const target=join(dir,'brand');
+  mkdirSync(target,{recursive:true});
+  const brand={};
+  const logo=info.logo||info.profile;
+  if(look.logo!=='tidak'&&logo){
+    const name='logo'+extname(logo).toLowerCase();
+    copyFileSync(logo,join(target,name));
+    brand.logo='brand/'+name;
+  }
+  for(const font of Object.values(look.fonts)){
+    if(!font.startsWith('file:')) continue;
+    const source=join(info.branding,font.slice(5));
+    if(!existsSync(source)) throw Error('File font tidak ditemukan: '+source+'. Atur ulang dengan theme font.');
+    copyFileSync(source,join(target,font.slice(5)));
+  }
+  return brand;
 }
 
 export function readyProject(){

@@ -13,6 +13,20 @@ brand cover 'C:\Media\sampul.jpg'
 brand name 'Nama baru'
 brand title 'Judul baru'
 brand hashtags '#Tagar'
+brand logo 'C:\Media\logo.png'
+theme
+theme template sorot
+theme format 4:5
+theme color accent '#E63946'
+theme font heading Poppins
+theme font body 'C:\Fonts\Merek.ttf'
+theme logo kanan-atas
+theme reset
+theme preview
+lexicon
+lexicon 'BMKG' 'be em ka ge'
+lexicon 'WIB' off
+lexicon test 'Gempa terjadi pukul 09.15 WIB'
 project
 pref
 pref voice Ardi
@@ -26,6 +40,10 @@ help
 ```
 
 Gunakan init sekali bila installer belum membuat proyek. setup menampilkan pengaturan. source tanpa argumen menampilkan daftar tambahan. pref menerima satu pasangan kunci dan nilai. voice memakai Gadis atau Ardi, fit memakai cover atau contain, subtitle memakai normal atau large. seconds adalah target 5–180 detik. audience, category, region, platform dan tone adalah arahan editorial. Preferensi disalin ketika edisi dibuat. category juga dipakai untuk kueri Google News bawaan.
+
+theme mengatur tampilan video sekali per proyek. Template: klasik (tampilan v1.1), sorot (visual layar penuh, judul di bawah) dan kartu (latar terang, visual dalam kartu). Format: 9:16, 4:5, 1:1, 16:9. Warna: background, panel, accent, text, muted, line dalam #RRGGBB. Font: Arial, Inter, Montserrat, Poppins, Oswald, Bebas Neue, Plus Jakarta Sans, Roboto, Lato, Anton, Open Sans (font Google diunduh saat render) atau file TTF/OTF/WOFF yang disalin ke branding. Logo memakai brand logo, atau foto profil bila kosong. Ganti template mengembalikan warna dan font ke bawaan template itu. theme preview membuat `project/branding/theme-preview.png` dari sampul proyek dan melaporkan peringatan kontras. Tema disalin ke edisi saat dibuat; edisi yang dibuat sebelum tema dipilih memakai tema proyek saat render.
+
+lexicon menyimpan ejaan lisan di `project/lexicon.json` dan menimpa bawaan `video/lexicon.json`. Pencocokan memakai kata utuh dan peka huruf besar. off mematikan entri. Ejaan lisan hanya untuk VO; subtitle dan layar tetap memakai teks narasi. Bila urutan kata TTS tidak bisa dipetakan, subtitle memakai teks TTS dan muncul peringatan saat render.
 
 ## Riset
 
@@ -75,6 +93,9 @@ scene ID 1 judul kategori narasi penerbit URLartikel assets/file.mp4 kredit URLv
 visual ID 1 'Kategori' 'Catatan visual atau konteks arsip ≤150 karakter' 'Kredit singkat ≤85 karakter'
 style ID 1 contain normal
 caption ID 'Ringkasan'
+claim ID 'BMKG mencatat gempa M5,6 pukul 09.15 WIB' 'https://www.bmkg.go.id/...' 'https://www.antaranews.com/...'
+claim ID
+claim ID hapus 2
 validate ID
 preview ID
 thumbnail ID 1
@@ -82,6 +103,8 @@ render ID
 qa ID
 approve ID 'Hasil pemeriksaan manual'
 ```
+
+Claim ledger: setiap angka dan kutipan langsung dalam narasi wajib muncul di teks salah satu klaim, atau validate gagal. Nama berhuruf kapital yang belum tercatat dan klaim satu sumber hanya menjadi peringatan. Angka yang ditulis dengan kata tidak terdeteksi, jadi tulis angka dengan digit. Ledger masuk ke `sources.md`.
 
 Pilih build **atau** start. Build hanya membuka edisi dari snapshot. Agent melanjutkan verifikasi, naskah, scene dan render. Perbarui key candidate-N dengan URL penerbit. Gunakan URL identik di story dan scene. Dua angka terakhir scene adalah offset lokal dan timecode asli dalam detik. Untuk foto boleh dihilangkan. Ulang nomor adegan untuk mengganti isinya. Isi `kategori` (`label`) maksimal 35 karakter dan gunakan `visual` untuk menaruh catatan/disclaimer visual kecil di bawah video/foto, bukan di header. Bahan kerja disimpan di `project/work/YYYY-MM-DD/HHMM/`, dan saat `approve` hanya `news.mp4` serta `description.txt` yang disalin ke `output/YYYY-MM-DD/HHMM/`.
 
