@@ -16,7 +16,7 @@ Ketik satu permintaan setiap kali. Gunakan nomor dari shortlist yang benar-benar
 
 Untuk topik yang sudah jelas, ketik `/news-agent run topik pilihan` atau minta Hermes membuat video dari tautan. [Panduan chat](HELP.md) juga tersedia lewat /news_agent. Orchestrator menyimpan tahap dan memandu Hermes. LLM menangani verifikasi sumber, narasi dan review. CLI sendiri berhenti ketika memerlukan penilaian editorial. Jika sesi terputus, jalankan `/news-agent resume ID`.
 
-[Instalasi](INSTALL.md) · [Perintah](TOOLS.md) · [Alur dan skor](WORKFLOW.md) · [Pemulihan](TROUBLESHOOTING.md) · [Perubahan](CHANGELOG.md) · [Kontribusi](CONTRIBUTING.md) · [Keamanan](SECURITY.md)
+[Contoh layout](docs/layouts/README.md) · [Instalasi](INSTALL.md) · [Perintah](TOOLS.md) · [Alur dan skor](WORKFLOW.md) · [Pemulihan](TROUBLESHOOTING.md) · [Perubahan](CHANGELOG.md) · [Kontribusi](CONTRIBUTING.md) · [Keamanan](SECURITY.md)
 
 ## Mulai di Windows x64
 
