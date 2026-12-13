@@ -13,6 +13,8 @@ Buat rangkuman video berita Indonesia dan mancanegara dengan Remotion, footage a
 
 ## Workflow v1.1
 
+Judul yang diberikan langsung saat meminta produksi atau sebagai jawaban atas pilihan topik sudah cukup untuk memulai `run`. Pertahankan judul yang diminta pada adegan pembuka bila terverifikasi. Jika fakta tidak mendukung judul, laporkan dan tawarkan koreksi sebelum melanjutkan. Contoh, pertanyaan penggunaan, dan permintaan pencarian saja tidak memulai produksi.
+
 - Pada onboarding jalankan `setup` untuk melihat preferensi dan sumber. Tawarkan pilihan audiens, kategori, wilayah, gaya narasi, suara, durasi, platform, tampilan visual dan subtitle. Gunakan `pref` untuk menyimpan pilihan. Gunakan preferensi sebagai arahan editorial, tetap cek Indonesia dan mancanegara. Gunakan `source` untuk RSS tambahan pilihan pengguna.
 - Untuk riset umum panggil `discover` sekali. Gunakan `rank TOKEN` untuk rincian skor, `verify` untuk membandingkan artikel asli, `dedup` untuk cek riwayat dan `find-footage` untuk kandidat visual. Periksa kegagalan per sumber. Domain berbeda belum membuktikan laporan independen. Sampaikan daftar bernomor dan simpan token bersama pemetaan nomor ke judul. Jangan menyebut skor sebagai trafik.
 - Permintaan produksi dengan topik atau tautan jelas langsung memanggil `run "topik atau URL"` sebagai langkah pertama. Untuk nomor shortlist cocokkan judul lalu panggil `run --pick NOMOR TOKEN`. Gunakan ID hasilnya sampai selesai. Jika sudah ada ID untuk permintaan yang sama gunakan `resume ID`. Jangan membuat edisi kedua. Jika permintaan hanya pencarian, jangan memulai produksi.
