@@ -78,7 +78,7 @@ Pada siklus tanpa video, simpan `sources.md` dan `status.json` di folder kerja `
 
 ## Tautan di deskripsi dan caption
 
-Untuk deskripsi video, caption Facebook, dan teks siap unggah lainnya, tulis URL sumber artikel dan kredit footage secara lengkap dalam teks biasa, satu URL per baris. Pertahankan awalan `https://` dan gunakan tautan langsung ke halaman sumber. Cantumkan nama sumber sebagai teks biasa di atas URL. Gunakan format ini juga saat memberikan draf untuk disalin pengguna. Untuk tagar edisi berita internasional/mancanegara, gunakan `#BeritaMancanegara` dan jangan memakai `#BeritaIndonesia`.
+Untuk deskripsi video, caption Facebook, dan teks siap unggah lainnya, mulai baris paling atas dengan **Judul Berita**, lalu taruh baris `Nama Proyek | Tanggal` tepat di bawah judul, diikuti ringkasan singkat. Tulis URL sumber artikel dan kredit footage secara lengkap dalam teks biasa, satu URL per baris. Pertahankan awalan `https://` dan gunakan tautan langsung ke halaman sumber. Cantumkan nama sumber sebagai teks biasa di atas URL. Gunakan format ini juga saat memberikan draf untuk disalin pengguna. Untuk tagar edisi berita internasional/mancanegara, gunakan `#BeritaMancanegara` dan jangan memakai `#BeritaIndonesia`.
 
 ## Menjalankan pipeline lokal dari Hermes
 
