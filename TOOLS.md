@@ -93,6 +93,8 @@ import ID file
 inspect ID assets/file.mp4 1 3
 clip ID assets/file.mp4 5 12
 scene ID 1 judul kategori narasi penerbit URLartikel assets/file.mp4 kredit URLvisual 0 5
+speaker ID 1 'Nama Narasumber' 'Jabatan' 2 6
+speaker ID 1 hapus
 visual ID 1 'Kategori' 'Catatan visual atau konteks arsip ≤150 karakter' 'Kredit singkat ≤85 karakter'
 style ID 1 contain normal
 caption ID 'Ringkasan'
@@ -106,6 +108,8 @@ render ID
 qa ID
 approve ID 'Hasil pemeriksaan manual'
 ```
+
+speaker menampilkan lower-third nama (≤40 karakter) dan jabatan (≤60 karakter) narasumber pada adegan itu. Dua angka terakhir opsional: detik mulai dalam adegan (bawaan 0,5) dan durasi tampil (bawaan sampai akhir adegan). Preview selalu menampilkannya penuh. Nama narasumber yang belum ada di claim ledger memberi peringatan.
 
 Claim ledger: setiap angka dan kutipan langsung dalam narasi wajib muncul di teks salah satu klaim, atau validate gagal. Nama berhuruf kapital yang belum tercatat dan klaim satu sumber hanya menjadi peringatan. Angka yang ditulis dengan kata tidak terdeteksi, jadi tulis angka dengan digit. Ledger masuk ke `sources.md`.
 

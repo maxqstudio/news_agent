@@ -50,6 +50,8 @@ export function checkClaims(manifest) {
     for (const quote of quotes(narration)) {
       if (!evidence.includes(clean(quote))) issues.push(`${n}: kutipan belum ada di claim ledger: "${quote.slice(0, 60)}"`);
     }
+    const speaker = scene.speaker?.name;
+    if (speaker && !evidence.includes(clean(speaker))) warnings.push(`${n}: nama narasumber "${speaker}" belum tercatat di klaim`);
     const unknown = names(narration).filter(name => !evidence.includes(clean(name)) && !clean(scene.title ?? '').includes(clean(name)));
     if (unknown.length) warnings.push(`${n}: nama belum tercatat di klaim: ${unknown.slice(0, 6).join(', ')}`);
   }

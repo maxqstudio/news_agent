@@ -28,6 +28,8 @@ test('claim ledger blocks unsupported numbers and quotes', () => {
   const full = checkClaims({scenes: [scene], claims});
   assert.deepEqual(full.issues, []);
   assert.ok(full.warnings.some(w => w.includes('satu sumber')));
+  const quoted = checkClaims({scenes: [{...scene, speaker: {name: 'Isnawa Adji'}}], claims});
+  assert.ok(quoted.warnings.some(w => w.includes('Isnawa Adji')));
   assert.equal(checkClaims({scenes: [{...scene, narration: 'Air naik 11,2 meter.'}], claims}).issues.length, 1);
 });
 

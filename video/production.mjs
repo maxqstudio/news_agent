@@ -67,8 +67,10 @@ export function preview(dir,m,number){
     const props=join(out,(i+1)+'.json');
     const file=thumb?join(dir,'thumbnail.png'):join(out,(i+1)+'.png');
     const captions=thumb?[]:[{start:0,end:1000,text:scene.narration.slice(0,48)}];
-    save(props,{title:m.project.title,edition:m.edition,voice:null,scenes:[{...scene,captions,frames:30}],theme,brand});
-    execFileSync(process.execPath,[cli,'still','News.jsx','News',file,'--frame=0','--props='+props,'--public-dir='+dir,'--log=error','--overwrite'],{cwd:import.meta.dirname,timeout:180000});
+    // Frame terakhir dari 1 detik agar lower-third sudah tampil penuh.
+    const speaker=scene.speaker&&{...scene.speaker,start:0,seconds:undefined};
+    save(props,{title:m.project.title,edition:m.edition,voice:null,scenes:[{...scene,speaker,captions,frames:30}],theme,brand});
+    execFileSync(process.execPath,[cli,'still','News.jsx','News',file,'--frame=29','--props='+props,'--public-dir='+dir,'--log=error','--overwrite'],{cwd:import.meta.dirname,timeout:180000});
     frames.push({number:i+1,file});
   }
   return {frames,mode:thumb?'thumbnail':'Storyboard awal tanpa VO',theme:resolveTheme(theme).template+' '+resolveTheme(theme).format};

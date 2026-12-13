@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Composition, Img, Sequence, Series, continueRender, delayRender, registerRoot, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Composition, Img, Sequence, Series, continueRender, delayRender, interpolate, registerRoot, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Audio, Video} from '@remotion/media';
 import * as Inter from '@remotion/google-fonts/Inter';
 import * as Montserrat from '@remotion/google-fonts/Montserrat';
@@ -94,6 +94,30 @@ function Watermark({theme, brand, look, top = 0, topOnly = false}) {
     borderRadius: 12 * s, [h === 'kiri' ? 'left' : 'right']: gap, [v === 'atas' ? 'top' : 'bottom']: v === 'atas' ? gap + top : gap}} />;
 }
 
+// Lower-third nama narasumber. Muncul dari detik `start` selama `seconds`
+// (bawaan sampai akhir adegan) dengan geser masuk singkat.
+function LowerThird({scene, look, style}) {
+  const frame = useCurrentFrame();
+  const speaker = scene.speaker;
+  if (!speaker?.name) return null;
+  const {s, c, heading, body} = look;
+  const from = Math.round((speaker.start ?? 0.5) * fps);
+  const to = speaker.seconds ? from + Math.round(speaker.seconds * fps) : Infinity;
+  if (frame < from || frame >= to) return null;
+  const enter = interpolate(frame - from, [0, 8], [0, 1], {extrapolateRight: 'clamp'});
+  const leave = to === Infinity ? 1 : interpolate(to - frame, [0, 6], [0, 1], {extrapolateRight: 'clamp'});
+  const shown = Math.min(enter, leave);
+  return (
+    <div style={{position: 'absolute', left: 0, maxWidth: '88%', opacity: shown, transform: `translateX(${(shown - 1) * 40 * s}px)`, display: 'flex', ...style}}>
+      <div style={{width: 10 * s, background: c.accent, flexShrink: 0}} />
+      <div style={{background: rgba(c.background, 0.88), padding: `${12 * s}px ${22 * s}px`}}>
+        <div style={{fontFamily: heading, fontWeight: 800, fontSize: 34 * s, lineHeight: 1.1, color: c.text}}>{speaker.name}</div>
+        {speaker.role && <div style={{fontFamily: body, fontSize: 24 * s, lineHeight: 1.25, color: c.muted, marginTop: 4 * s}}>{speaker.role}</div>}
+      </div>
+    </div>
+  );
+}
+
 function Logo({logo, size, radius}) {
   return logo ? <Img src={staticFile(logo)} style={{width: size, height: size, objectFit: 'cover', borderRadius: radius, flexShrink: 0}} /> : null;
 }
@@ -185,6 +209,7 @@ function Klasik({scene, edition, title, theme, brand}) {
           </div>
           <div style={{flex: 1, margin: `${10 * s}px ${-pad}px 0`, background: c.panel, overflow: 'hidden', position: 'relative'}}>
             <Media scene={scene} /><Watermark {...{theme, brand, look}} topOnly />
+            <LowerThird scene={scene} look={look} style={{bottom: 190 * s}} />
             <OverlayCaption scene={scene} look={look} color={c.text} boxed={rgba(c.background, 0.78)} inset={64} />
           </div>
         </div>
@@ -197,7 +222,7 @@ function Klasik({scene, edition, title, theme, brand}) {
   if (landscape) {
     return (
       <AbsoluteFill style={{background: c.background, flexDirection: 'row'}}>
-        <div style={{position: 'relative', width: '58%', height: '100%', background: c.panel, overflow: 'hidden'}}><Media scene={scene} /><Watermark {...{theme, brand, look}} /></div>
+        <div style={{position: 'relative', width: '58%', height: '100%', background: c.panel, overflow: 'hidden'}}><Media scene={scene} /><Watermark {...{theme, brand, look}} /><LowerThird scene={scene} look={look} style={{bottom: 40 * s}} /></div>
         <div style={{flex: 1, display: 'flex', flexDirection: 'column', padding: `${56 * s}px ${52 * s}px ${44 * s}px`, gap: 24 * s}}>
           <Header {...{theme, brand, title, edition, look}} />
           <div style={{flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 24 * s}}>
@@ -216,7 +241,7 @@ function Klasik({scene, edition, title, theme, brand}) {
       <div style={{height: (square ? 230 : 344) * s, display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
         <Headline scene={scene} look={look} size={square ? 0.72 : 1} />
       </div>
-      <div style={{flex: 1, margin: `${(square ? 8 : 38) * s}px ${-pad}px ${24 * s}px`, background: c.panel, overflow: 'hidden', position: 'relative'}}><Media scene={scene} /><Watermark {...{theme, brand, look}} /></div>
+      <div style={{flex: 1, margin: `${(square ? 8 : 38) * s}px ${-pad}px ${24 * s}px`, background: c.panel, overflow: 'hidden', position: 'relative'}}><Media scene={scene} /><Watermark {...{theme, brand, look}} /><LowerThird scene={scene} look={look} style={{bottom: 28 * s}} /></div>
       <Note scene={scene} look={look} />
       {captionBox}
       <Footer scene={scene} look={look} date={theme.date === 'footer' && edition} />
@@ -238,6 +263,7 @@ function Sorot({scene, edition, title, theme, brand}) {
           <Header {...{theme, brand, title, edition, look, shadow}} divider={false} />
         </div>
         <div style={{position: 'absolute', left: 64 * s, right: 64 * s, bottom: height - safe.caption, display: 'flex', flexDirection: 'column', gap: 22 * s, textShadow: shadow}}>
+          {scene.speaker?.name && <div style={{position: 'relative', height: 112 * s, textShadow: 'none'}}><LowerThird scene={scene} look={look} style={{bottom: 0}} /></div>}
           <Headline scene={scene} look={look} size={0.92} pill />
           <div style={{minHeight: 130 * s, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: body, textShadow: 'none'}}>
             <Caption captions={scene.captions} subtitle={scene.subtitle} size={46 * s} color={c.text} boxed={rgba('#000000', 0.62)} />
@@ -256,6 +282,7 @@ function Sorot({scene, edition, title, theme, brand}) {
         <Header {...{theme, brand, title, edition, look, shadow}} divider={false} />
       </div>
       <div style={{position: 'absolute', left: 64 * s, right: landscape ? '38%' : 64 * s, bottom: (tall ? 130 : 56) * s, display: 'flex', flexDirection: 'column', gap: (square ? 16 : 26) * s, textShadow: shadow}}>
+        {scene.speaker?.name && <div style={{position: 'relative', height: 112 * s, textShadow: 'none'}}><LowerThird scene={scene} look={look} style={{bottom: 0}} /></div>}
         <Headline scene={scene} look={look} size={landscape ? 0.8 : square ? 0.7 : 1} pill />
         <Note scene={scene} look={look} />
         <div style={{minHeight: (square ? 120 : 170) * s, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: body, textShadow: 'none'}}>
@@ -279,6 +306,7 @@ function Kartu({scene, edition, title, theme, brand}) {
           <div style={{flex: 1, minHeight: 0, borderRadius: 28 * s, overflow: 'hidden', background: c.panel, position: 'relative',
             boxShadow: `0 ${10 * s}px ${36 * s}px ${rgba('#000000', 0.18)}`}}>
             <Media scene={scene} /><Watermark {...{theme, brand, look}} topOnly />
+            <LowerThird scene={scene} look={look} style={{bottom: 190 * s}} />
             <OverlayCaption scene={scene} look={look} color={c.text} boxed={rgba(c.panel, 0.92)} />
           </div>
         </div>
@@ -287,7 +315,7 @@ function Kartu({scene, edition, title, theme, brand}) {
     );
   }
   const card = <div style={{flex: 1, minHeight: 0, borderRadius: 28 * s, overflow: 'hidden', background: c.panel,
-    boxShadow: `0 ${10 * s}px ${36 * s}px ${rgba('#000000', 0.18)}`, position: 'relative'}}><Media scene={scene} /><Watermark {...{theme, brand, look}} /></div>;
+    boxShadow: `0 ${10 * s}px ${36 * s}px ${rgba('#000000', 0.18)}`, position: 'relative'}}><Media scene={scene} /><Watermark {...{theme, brand, look}} /><LowerThird scene={scene} look={look} style={{bottom: 28 * s}} /></div>;
   const caption = <div style={{background: c.panel, borderRadius: 22 * s, minHeight: (square ? 110 : 170) * s, padding: `${14 * s}px ${24 * s}px`,
     display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: body, border: `${2 * s}px solid ${c.line}`}}>
     <Caption captions={scene.captions} subtitle={scene.subtitle} size={46 * s} color={c.text} /></div>;

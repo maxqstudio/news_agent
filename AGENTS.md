@@ -33,7 +33,7 @@ Dari root jalankan `node video/news_agent.mjs help`. Untuk setiap perintah gunak
 | Identitas proyek & konfigurasi | `init`, `project`, `brand`, `theme`, `lexicon`, `searxng`, `organize` |
 | Cek dependensi, riwayat dan status | `doctor`, `history`, `report`, `show` |
 | Riset tanpa membuat edisi | `discover`, `scan`, `search`, `searx`, `web`, `trends`, `top`, `article`, `search-video` |
-| Produksi setelah pemilihan | `slot`, `start`, `feed`, `story`, `claim`, `draft`, `scene`, `visual`, `caption` |
+| Produksi setelah pemilihan | `slot`, `start`, `feed`, `story`, `claim`, `speaker`, `draft`, `scene`, `visual`, `caption` |
 | Visual | `video`, `photo`, `import`, `inspect`, `clip`, `style` |
 | Render dan periksa | `validate`, `preview`, `thumbnail`, `render`, `qa`, `approve`, `revise`, `finish` |
 

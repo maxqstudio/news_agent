@@ -39,6 +39,7 @@ const help=[
  'show ID | feed ID nama URL status | story ID key judul URL terbit status perkembangan buktiRanking',
  'video ID URL | photo ID URL | import ID fileLokal | inspect ID assets/file [detik ...]',
  'scene ID nomor judul label narasi media URLartikel assets/file kredit URLvisual [offsetDetik timecodeAsliDetik]',
+ 'speaker ID nomor "Nama" "Jabatan" [mulaiDetik] [durasiDetik] | speaker ID nomor hapus',
  'caption ID ringkasan | draft ID narasi | finish ID partial|failed|no_update alasan',
  'render ID | qa ID | report ID | help  (ID = YYYY-MM-DD/HHMM)'
 ];
@@ -225,6 +226,15 @@ async function main(){
         requireArgs(4);
         if(!m.scenes[a-1]||b.length>35||c.length>150||d.length>85) throw Error('Periksa nomor, kategori ≤35, catatan ≤150 dan kredit ≤85 karakter');
         Object.assign(m.scenes[a-1],{label:b,visualNote:c,visualCredit:d});
+        break;
+      }
+      case 'speaker':{
+        requireArgs(2);
+        if(!m.scenes[a-1]) throw Error('speaker ID nomor "Nama" "Jabatan" [mulaiDetik] [durasiDetik] | speaker ID nomor hapus');
+        if(b==='hapus'){delete m.scenes[a-1].speaker;break}
+        const role=(c??'').trim(),start=d===undefined||d===''?0.5:+d,seconds=e===undefined||e===''?null:+e;
+        if(b.trim().length>40||role.length>60||!(start>=0)||(seconds!==null&&!(seconds>0))) throw Error('Nama maksimal 40 karakter, jabatan maksimal 60, mulai dan durasi dalam detik');
+        m.scenes[a-1].speaker={name:b.trim(),role,start,...(seconds?{seconds}:{})};
         break;
       }
       case 'feed':requireArgs(3);upsert(m.feeds,'url',{name:a,url:https(b),status:c});break;
